@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Doctor, your Assistant</title>
@@ -730,12 +729,17 @@ function drawReview(){
  h += '<h3>The question, word for word</h3><div class="qbox">' + esc(c.question) + '</div>';
  h += '<h3>What the requesting doctor plans</h3><p>' + nl(c.plan) + '</p>';
  if (g) {
-  h += '<h3>AI groundwork: the case in short</h3><ul class="facts">' + g.timeline.map(t => '<li>' + esc(t[0]) + ' <span>(' + esc(t[1]) + ')</span></li>').join('') + '</ul>';
-  if (g.abnormal.length) h += '<h3>Abnormal values and medicine clashes</h3><ul>' + g.abnormal.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
-  if (g.cannot.length) h += '<h3>What it could not read, or was not sent</h3><ul>' + g.cannot.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
-  h += '<h3>References used</h3><ul class="facts">' + g.refs.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
- } else {
-  h += '<div class="card"><h2>AI groundwork</h2><p>Not connected yet. When it is, a one-page summary with sources, a draft answer and two AI checks appear here within minutes. For now, write the answer yourself below and add your sources under Evidence.</p></div>';
+  if (g.ai) h += '<p class="sample">AI draft for you only, prepared ' + ago(new Date(g.made).getTime()) + '. The requesting doctor does not see it. It may be wrong: check each value against the report before you rely on it.</p>';
+  if (g.summary) h += '<h3>AI groundwork: what the reports show</h3><p>' + esc(g.summary) + '</p>';
+  if ((g.timeline || []).length) h += '<h3>' + (g.summary ? 'Facts, with where each came from' : 'AI groundwork: the case in short') + '</h3><ul class="facts">' + g.timeline.map(t => '<li>' + esc(t[0]) + ' <span>(' + esc(t[1]) + ')</span></li>').join('') + '</ul>';
+  if ((g.abnormal || []).length) h += '<h3>Abnormal values and medicine clashes</h3><ul>' + g.abnormal.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+  if ((g.cannot || []).length) h += '<h3>What it could not read, or was not sent</h3><ul>' + g.cannot.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+  if ((g.refs || []).length) h += '<h3>' + (g.ai ? 'Sources to check (also added under Evidence)' : 'References used') + '</h3><ol class="ev">' + g.refs.map(t => '<li>' + evItem(refObj(t)) + '</li>').join('') + '</ol>';
+  if ((g.links || []).length) h += '<p class="hint">Searches to open: ' + g.links.map(x => '<a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a>').join(' · ') + '</p>';
+ }
+ if (MODE === 'server' && !c.sample && c.status !== 'signed' && c.requesterId !== (ME && ME.id)) h += gwCard(c);
+ else if (!g) {
+  h += '<div class="card"><h2>AI groundwork</h2><p>Not connected in this preview. In the live app, the specialist presses Prepare AI groundwork: it reads the reports and notes and drafts a summary, red and amber points, a draft answer and sources, for the specialist to check and sign.</p></div>';
  }
  h += '<h3>Illnesses, medicines and allergies</h3><p>' + nl(c.ill || 'Not given') + '</p><p><b>Medicines:</b> ' + nl(c.meds) + '</p><p><b>Allergies:</b> ' + esc(c.allergy || 'Not given') + '</p>';
  if (c.k || c.spo2) h += '<p>' + (c.k ? '<b>Potassium:</b> ' + esc(c.k) + ' mmol/L ' : '') + (c.spo2 ? '<b>SpO2:</b> ' + esc(c.spo2) + '%' : '') + '</p>';
@@ -761,6 +765,32 @@ function drawReview(){
  $('revBody').innerHTML = h;
  refreshSign();
 }
+function gwCard(c){
+ const st = c.gwState, left = 3 - ((st && st.runs) || 0);
+ if (st && st.state === 'running' && Date.now() - st.at < 4 * 60000) { gwPoll(c.id); return '<div class="card"><h2>AI groundwork</h2><p>Reading the reports and notes. This usually takes one to two minutes; the draft appears here by itself.</p></div>'; }
+ let h = '<div class="card"><h2>AI groundwork</h2>';
+ if (st && st.state === 'failed') h += '<p class="err">The last try did not work: ' + esc(st.err || 'reason not known') + '</p>';
+ if (!c.gw) h += '<p>Reads the reports and the notes, then drafts a summary, red and amber points, a draft answer and sources. Only you see it. You check it, change it and sign.</p>';
+ if (left > 0) h += '<button type="button" class="btn ' + (c.gw ? 'ghost' : 'primary') + '" id="gwBtn" data-again="' + (c.gw ? 1 : 0) + '">' + (c.gw ? 'Prepare again' : (st && st.state === 'failed' ? 'Try again' : 'Prepare AI groundwork')) + '</button><p class="hint">' + (c.gw ? 'Your edits below stay. ' : '') + left + ' of 3 tries left for this case.</p>';
+ else h += '<p class="hint">The 3 tries for this case are used up.</p>';
+ return h + '</div>';
+}
+let gwTimer = null;
+function gwPoll(id){
+ if (gwTimer) return;
+ gwTimer = setTimeout(async () => {
+  gwTimer = null;
+  if (location.hash.replace('#','') !== 'review' || cur !== id) return;
+  if (!(await pull())) return;
+  const y = scrollY; keepTyped(() => drawReview()); scrollTo(0, y);
+ }, 10000);
+}
+async function gwStart(c, again){
+ const b = $('gwBtn'); if (b) { b.disabled = true; b.textContent = 'Starting…'; }
+ let r; try { r = await sb.functions.invoke('draft-groundwork', {body:{cid:c.id, again}}); } catch(e){ r = {error:e}; }
+ if (r.error) { let m = ''; try { m = (await r.error.context.json()).error; } catch(e){} toast(m || errText(r.error)); }
+ await pull(); const y = scrollY; keepTyped(() => drawReview()); scrollTo(0, y);
+}
 function field(id, label, val){ return '<label class="q" for="' + id + '">' + esc(label) + '</label><textarea id="' + id + '">' + esc(val) + '</textarea>'; }
 function signBlockers(c){
  const why = [];
@@ -779,6 +809,7 @@ function refreshSign(){
 $('revBody').addEventListener('click', e => {
  const c = findCase(cur); if (!c) return;
  if (evClick(e, c)) return;
+ if (e.target.id === 'gwBtn' && !e.target.disabled) { gwStart(c, e.target.dataset.again === '1'); return; }
  const a = e.target.closest('[data-ack]');
  if (a) { const k = a.dataset.ack, v = !c.opened[k]; c.opened[k] = v; save(); const y = scrollY; keepTyped(() => drawReview()); scrollTo(0, y);
   if (MODE === 'server') sb.rpc('ack_point', {cid:c.id, pkey:k, val:v}).then(r => { if (r.error) { c.opened[k] = !v; keepTyped(() => drawReview()); toast(errText(r.error)); } }); return; }
@@ -909,9 +940,10 @@ let EVR = [];     // last PubMed results
 let EVQ = '';
 const EVKINDS = ['Guideline','Review','Trial','PubMed','Radiopaedia','Textbook','Other'];
 function evFor(c){
- if (!EVD[c.id]) EVD[c.id] = (c.evidence && c.evidence.length) ? c.evidence.map(x => Object.assign({}, x)) : ((c.gw && c.gw.refs) || []).map(t => ({title:t, url:'', src:'Guideline'}));
+ if (!EVD[c.id]) EVD[c.id] = (c.evidence && c.evidence.length) ? c.evidence.map(x => Object.assign({}, x)) : ((c.gw && c.gw.refs) || []).map(refObj);
  return EVD[c.id];
 }
+function refObj(t){ return typeof t === 'string' ? {title:t, url:'', src:'Guideline'} : {title:String(t.title || ''), url:String(t.url || ''), src:String(t.src || '')}; }
 function safeUrl(u){ try { const x = new URL(String(u || '')); return x.protocol === 'https:' ? x.href : ''; } catch(e){ return ''; } }
 function evItem(x){ const u = safeUrl(x.url); return (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a>' : esc(x.title)) + (x.src ? ' <span class="hint">(' + esc(x.src) + ')</span>' : ''); }
 function evidenceList(c){ const e = c.evidence || []; return e.length ? '<h3>Evidence</h3><ol class="ev">' + e.map(x => '<li>' + evItem(x) + '</li>').join('') + '</ol>' : ''; }
@@ -1024,6 +1056,11 @@ async function pull(){
  if (r.error) { toast(errText(r.error)); return false; }
  S.cases = (r.data || []).map(fromRow);
  S.mine = S.cases.filter(c => c.requesterId === ME.id).map(c => c.id);
+ // AI groundwork lives in its own table, which only the case's specialist (and the admin) can read.
+ let d; try { d = await sb.from('case_drafts').select('case_id,gw,state,runs,last_error,updated_at'); } catch(e){ d = {error:e}; }
+ if (d && !d.error) (d.data || []).forEach(x => { const c = S.cases.find(k => k.id === x.case_id); if (!c) return;
+  c.gwState = {state:x.state, runs:x.runs, err:x.last_error || '', at:new Date(x.updated_at).getTime()};
+  if (x.gw) c.gw = x.gw; });
  return true;
 }
 async function afterLogin(){
