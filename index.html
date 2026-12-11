@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Doctor, your Assistant</title>
+<meta name="theme-color" content="#123f5a">
+<style>
+/* VOICE: clinical, calm, colleague to colleague. Plain words, no hype.
+   IDEA: a hospital referral slip that comes back signed: question at the top, answer first, stamp at the bottom.
+   PICTURE: the case card itself, with red and amber points stacked above the question.
+   COLOUR and TYPE: deep blue band (BAPU family, doctors' version), saffron accent, red and amber for safety; Noto Sans.
+   LAYOUT: one column, max 640px, phone first; big buttons; sticky header.
+   DATA: everything stays in this phone's browser (preview). No server, no tracking, no ads. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c151b);--ink:light-dark(#0e1c24,#eef5f8);--soft:light-dark(#4b5d67,#b4c5cd);--line:light-dark(#c8d6dd,#30434e);--panel:light-dark(#eef4f7,#15232c);--blue:light-dark(#145a80,#6cc0ea);--band:#123f5a;--saffron:#ff9933;--okbg:light-dark(#e2f2fa,#10303f);--amberbg:light-dark(#fff1cc,#3a2e08);--amber:light-dark(#7a4f00,#ffc94d);--redbg:light-dark(#ffe0dc,#45140e);--red:light-dark(#b3170a,#ff7a6b);--green:light-dark(#0b6b3a,#3fcf82)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans","Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Nirmala UI",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{background:var(--band);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:12px}
+.brand{margin:0;font-size:1.55rem;line-height:1.1;font-weight:800;letter-spacing:-.01em}
+.brand a{color:#fff;text-decoration:none}
+.tag{margin:2px 0 0;font-size:.9rem;opacity:.92}
+.tools{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.tools button{min-height:44px;padding:0 12px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
+.tools button[aria-expanded=true]{background:#fff;color:var(--band)}
+.langs{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:10px}
+.langs.open{display:grid}
+.langs button{min-height:52px;border-radius:12px;border:2px solid #fff;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer;line-height:1.2;padding:4px 8px}
+.langs button[aria-pressed=true]{background:#fff;color:var(--band)}
+#proto{margin:0;padding:8px 16px;background:#fff3cd;color:#4a3700;border-bottom:3px solid #d99a00;text-align:center;font-weight:800;font-size:.92rem}
+main{padding-bottom:40px}
+.screen{display:none}.screen.on{display:block}
+h1{font-size:1.4rem;line-height:1.25;margin:18px 0 8px}
+h2{font-size:1.15rem;line-height:1.3;margin:0 0 8px}
+h3{font-size:1rem;margin:14px 0 6px;color:var(--blue)}
+p{margin:6px 0}
+ol,ul{padding-left:22px;margin:6px 0}li{margin:0 0 6px}
+.card{border:2px solid var(--line);border-radius:16px;padding:14px 16px;margin:14px 0;background:var(--bg)}
+.welcome{background:var(--okbg);border-color:var(--blue)}
+.welcome .nm{font-size:1.45rem;font-weight:800;color:var(--blue);line-height:1.2;margin:0}
+.welcome .fr{font-weight:700;color:var(--soft);margin:0 0 6px}
+.draftnote{display:inline-block;font-size:.8rem;font-weight:800;background:var(--saffron);color:#1a0f00;border-radius:6px;padding:1px 8px}
+a.tile{display:block;text-decoration:none;color:inherit;border:3px solid var(--blue);background:var(--okbg);border-radius:16px;padding:14px 16px;margin:12px 0}
+a.tile h2{color:var(--blue);margin:0}
+a.tile .go{display:block;margin-top:4px;font-weight:800;color:var(--blue)}
+.cnt[hidden]{display:none}
+.cnt{display:inline-block;min-width:26px;text-align:center;background:var(--red);color:#fff;border-radius:13px;padding:0 8px;font-size:.85rem;margin-left:6px;vertical-align:middle}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;text-align:center;border-radius:14px;padding:8px 14px;font:inherit;font-weight:800;font-size:1.08rem;margin:12px 0 0;cursor:pointer;text-decoration:none}
+.primary{background:var(--blue);color:var(--bg);border:0}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.ghost{background:var(--bg);color:var(--blue);border:2px solid var(--blue);font-weight:700;min-height:50px}
+.danger{background:var(--red);color:#fff;border:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label.q{display:block;font-weight:700;margin:14px 0 6px}
+.hint{font-size:.9rem;color:var(--soft);margin:2px 0 6px}
+input[type=text],input[type=number],input[type=date],input[type=tel],textarea,select{width:100%;min-height:50px;font:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:inline-flex;align-items:center;gap:6px;min-height:44px;border:2px solid var(--line);border-radius:22px;padding:4px 14px;background:var(--bg);cursor:pointer;line-height:1.25}
+.chips label:has(input:checked){border-color:var(--blue);background:var(--okbg);font-weight:700}
+.chips label.off{opacity:.55;cursor:not-allowed;border-style:dashed}
+.chips input{margin:0;accent-color:var(--blue);width:18px;height:18px}
+.need{border:2px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0}
+.need b{display:block;margin-bottom:4px}
+.need .chips label{min-height:40px;font-size:.95rem}
+.badge{display:inline-block;font-size:.8rem;font-weight:800;border-radius:6px;padding:1px 8px;margin-right:4px;vertical-align:middle}
+.b-urgent{background:var(--red);color:#fff}.b-same{background:var(--saffron);color:#1a0f00}.b-routine{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.b-signed{background:var(--green);color:var(--bg)}.b-wait{background:var(--panel);color:var(--ink);border:1px solid var(--line)}.b-more{background:var(--amberbg);color:var(--amber);border:1px solid var(--amber)}
+.case{display:block;width:100%;text-align:left;font:inherit;color:inherit;border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--bg);cursor:pointer}
+.case.u{border-color:var(--red)}
+.case .q1{font-weight:700;margin:4px 0}
+.case .meta{font-size:.9rem;color:var(--soft)}
+.pt{border-radius:12px;padding:10px 12px;margin:8px 0;position:relative}
+.pt.red{background:var(--redbg);border:2px solid var(--red)}
+.pt.amber{background:var(--amberbg);border:2px solid var(--amber)}
+.pt .lb{font-weight:800}
+.pt.red .lb{color:var(--red)}.pt.amber .lb{color:var(--amber)}
+.pt button{margin-top:6px;min-height:40px;border-radius:10px;border:2px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:700;padding:0 12px;cursor:pointer}
+.pt.done{opacity:.7}
+.pt.done button{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.qbox{border-left:6px solid var(--blue);background:var(--panel);border-radius:8px;padding:10px 12px;font-weight:700;font-size:1.05rem}
+.sample{font-size:.85rem;font-weight:700;color:var(--amber);background:var(--amberbg);border-radius:8px;padding:6px 10px;margin:8px 0}
+.facts{font-size:.95rem}
+.facts li span{color:var(--soft);font-size:.85rem}
+.rep{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:12px;padding:8px;margin:8px 0}
+.rep .th{flex:none;width:64px;height:80px;border-radius:8px;object-fit:cover;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--soft);font-size:.8rem;cursor:pointer}
+.rep .bd{flex:1}
+.rep select,.rep input{min-height:44px;margin:2px 0 6px}
+.rm{background:none;border:0;color:var(--red);font:inherit;font-weight:700;text-decoration:underline;padding:4px 0;cursor:pointer}
+.caseid{border:2px dashed var(--blue);background:var(--okbg);border-radius:12px;padding:10px 12px;margin:10px 0}
+.caseid b{display:block;font-size:1.5rem;letter-spacing:.06em;color:var(--blue)}
+.err{color:var(--red);font-weight:700}
+body.srvmode .loc{display:none!important}body:not(.srvmode) .srv{display:none!important}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:70;max-width:min(92vw,560px);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;font-weight:700;display:none}
+#toast.on{display:block}
+.ev{padding-left:1.4em}.ev li{margin:6px 0}
+.evr{border:2px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0}
+.evr button,.doc button{min-height:40px;border-radius:10px;border:2px solid var(--blue);background:transparent;color:var(--blue);font:inherit;font-weight:700;padding:0 12px;margin:6px 6px 0 0;cursor:pointer}
+.doc{border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+.doc.off{opacity:.6}
+input:disabled{opacity:.75}
+.ok{background:var(--okbg);border-radius:10px;padding:10px 12px;font-weight:700;color:var(--blue)}
+.sig{border-top:3px double var(--line);margin-top:14px;padding-top:10px;font-size:.95rem}
+.fixed{font-weight:700;border:2px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:10px}
+.opinion h3:first-of-type{font-size:1.15rem}
+.stamp{display:inline-block;border:2px solid var(--green);color:var(--green);border-radius:8px;padding:2px 10px;font-weight:800;transform:rotate(-2deg)}
+#viewer{display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 12px;overflow:auto}
+#viewer.on{display:block}
+#viewer img{display:block;max-width:100%;margin:0 auto;background:#fff}
+#viewer button{position:sticky;top:0;min-height:48px;padding:0 16px;border-radius:12px;border:0;background:#fff;color:#000;font:inherit;font-weight:800;margin-bottom:10px;cursor:pointer}
+footer{color:var(--soft);font-size:.85rem;padding-block:18px 30px;border-top:2px solid var(--line);margin-top:20px}
+footer a{color:var(--blue)}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+@media(max-width:420px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <p class="brand"><a href="#home" id="brandName">Doctor, your Assistant</a></p>
+  <p class="tag">from Cell Health · AI groundwork. Specialist signed.</p>
+  <div class="tools">
+   <button type="button" id="langBtn" aria-expanded="false">Language</button>
+   <button type="button" id="meBtn">My details</button>
+   <button type="button" id="docBtn" hidden>Doctors</button>
+   <button type="button" id="outBtn" hidden>Sign out</button>
+  </div>
+  <div class="langs" id="langs" role="group" aria-label="Language"></div>
+ </div>
+</header>
+<p id="proto">Prototype, not for patients. Use made-up cases only. Nothing leaves this phone.</p>
+
+<main class="wrap">
+
+<!-- HOME -->
+<section class="screen on" id="boot"><p style="margin-top:24px">Opening…</p></section>
+<section class="screen" id="home">
+ <div class="card welcome" id="welcome"></div>
+ <a class="tile" href="#ask"><h2>Ask a specialist</h2><p>Send a case and one clear question to a colleague in another specialty.</p><span class="go">Start a case →</span></a>
+ <a class="tile" href="#inbox"><h2>Specialist inbox <span class="cnt" id="inboxCnt"></span></h2><p>Cases waiting for your opinion, urgent first. Check the red and amber points, correct the draft and sign.</p><span class="go">Open inbox →</span></a>
+ <a class="tile" href="#mine"><h2>My cases <span class="cnt" id="mineCnt"></span></h2><p>Cases you sent, and the signed opinions that came back.</p><span class="go">See my cases →</span></a>
+ <div class="card">
+  <h2>How it works</h2>
+  <ol>
+   <li>You send the question, the reports and what you plan to do. No patient name: the case gets a number.</li>
+   <li>A checklist asks for anything essential that is missing. Danger signs are flagged at once.</li>
+   <li>The AI prepares one page: facts with their source, abnormal values, a draft answer, and what it could not read.</li>
+   <li>The AI checks itself, then a second AI from a different maker checks again. Disagreements show in red.</li>
+   <li>A named specialist opens the red and amber points, corrects the draft and signs.</li>
+   <li>The signed opinion comes back to you, answer first.</li>
+  </ol>
+  <p class="hint">In this preview the AI is not connected yet. The two sample cases show what its page will look like; they were written by hand.</p>
+ </div>
+ <a class="btn ghost" href="#about">What this is, and what it is not</a>
+</section>
+
+<!-- ASK: requesting doctor form -->
+<section class="screen" id="ask">
+ <h1>Ask a specialist</h1>
+ <div class="card flag-card" id="dangerCard">
+  <h2>First: does the patient have any of these right now?</h2>
+  <div class="chips" id="dangerChips"></div>
+  <div class="row" style="margin-top:8px">
+   <div><label class="q" for="kVal">Potassium, if known (mmol/L)</label><input type="number" id="kVal" step="0.1" inputmode="decimal"></div>
+   <div><label class="q" for="spo2Val">SpO2, if known (%)</label><input type="number" id="spo2Val" step="1" inputmode="numeric"></div>
+  </div>
+ </div>
+
+ <label class="q">Which specialty do you want?</label>
+ <div class="chips" id="specChips"></div>
+ <p class="hint">We start with three specialties. Others open once at least two named specialists in each have agreed to the rota.</p>
+
+ <label class="q">Type of question</label>
+ <div class="chips" id="qtypeChips"></div>
+
+ <label class="q" for="question">Your question, in one line</label>
+ <p class="hint">Good: "Is this patient fit for elective knee replacement under spinal anaesthesia?" Not enough: "Please see."</p>
+ <textarea id="question" maxlength="400"></textarea>
+ <p class="err" id="qWarn" hidden></p>
+
+ <label class="q">How urgent?</label>
+ <div class="chips" id="urgChips"></div>
+
+ <h3>The patient (no name)</h3>
+ <div class="row">
+  <div><label class="q" for="age">Age (years)</label><input type="number" id="age" inputmode="numeric" min="0" max="120"></div>
+  <div><label class="q" for="sex">Sex</label><select id="sex"><option value="">Choose</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+ </div>
+ <label class="q" for="ill">Main illnesses</label><textarea id="ill"></textarea>
+ <label class="q" for="meds">Current medicines, with doses</label><textarea id="meds"></textarea>
+ <label class="q" for="allergy">Allergies</label><input type="text" id="allergy" placeholder="None known">
+ <label class="q" for="plan">What you plan to do</label>
+ <p class="hint">This lets the specialist answer your real decision.</p>
+ <textarea id="plan"></textarea>
+
+ <h3>Reports</h3>
+ <p class="hint">Photos or PDFs. For an ECG or an image, send the tracing or picture itself, not only the typed report. Cover the patient's name before you take the photo.</p>
+ <label class="btn ghost" for="files">Add reports (photo or PDF)</label>
+ <input type="file" id="files" accept="image/*,application/pdf" multiple hidden>
+ <div id="repList"></div>
+
+ <h3>Must have, for this type of question</h3>
+ <div id="needList"><p class="hint">Choose the type of question above.</p></div>
+
+ <p class="err" id="askErr" hidden></p>
+ <button type="button" class="btn primary" id="sendBtn">Send to the specialist</button>
+ <p class="hint loc">Preview: the case goes to the Specialist inbox on this same phone.</p><p class="hint srv">The case goes to the inbox of every signed-in doctor in that specialty.</p>
+</section>
+
+<!-- URGENT -->
+<section class="screen" id="urgent">
+ <div class="card" style="border-color:var(--red);background:var(--redbg)">
+  <h1 style="color:var(--red);margin-top:0">This looks urgent. Treat or transfer now.</h1>
+  <p><b>The specialist will call you.</b> Don't wait for the written opinion: it comes after the treatment, never before.</p>
+  <ul id="urgWhy"></ul>
+  <p class="hint">In the finished app, the on-call specialist gets a phone alert at this moment, and the second name on the rota after 10 minutes. In this preview, no one is alerted.</p>
+ </div>
+ <button type="button" class="btn danger" id="urgSend">Send the case as urgent</button>
+ <a class="btn ghost" href="#ask">Back to the form</a>
+</section>
+
+<!-- SENT -->
+<section class="screen" id="sent">
+ <h1>Case sent</h1>
+ <div class="caseid">Case number<b id="sentNo"></b></div>
+ <p id="sentTarget"></p>
+ <a class="btn primary" href="#mine">See my cases</a>
+ <a class="btn ghost loc" href="#inbox">Open the specialist inbox (preview)</a>
+</section>
+
+<!-- MY CASES -->
+<section class="screen" id="mine">
+ <h1>My cases</h1>
+ <div id="mineList"></div>
+ <a class="btn primary" href="#ask">Start a new case</a>
+</section>
+
+<!-- INBOX -->
+<section class="screen" id="inbox">
+ <h1>Specialist inbox</h1>
+ <p class="hint">Urgent first, then same day, then routine. Oldest first within each.</p>
+ <div class="chips loc"><label><input type="checkbox" id="onlyMine"> Only my specialty</label></div><p class="hint srv">Cases for your specialty. <button type="button" class="linkbtn" id="refreshInbox">Refresh</button></p>
+ <div id="inboxList"></div>
+ <button type="button" class="btn ghost loc" id="reseed">Reload the two sample cases</button>
+</section>
+
+<!-- REVIEW: specialist screen -->
+<section class="screen" id="review">
+ <div id="revBody"></div>
+</section>
+
+<!-- OPINION -->
+<section class="screen" id="opinion">
+ <div id="opBody"></div>
+</section>
+
+<!-- MY DETAILS -->
+<section class="screen" id="me">
+ <h1>My details</h1>
+ <p class="hint loc">Kept on this phone only. Your name, specialty and registration number go on every opinion you sign.</p><p class="hint srv">Your name, specialty and registration number go on every opinion you sign, so only the admin can change them. You can change your clinic, phone and password.</p>
+ <label class="q" for="meName">Full name</label><input type="text" id="meName" autocomplete="name">
+ <label class="q" for="meSpec">Specialty</label><select id="meSpec"></select>
+ <label class="q" for="meReg">Medical registration number and council</label><input type="text" id="meReg" placeholder="For example: KMC 12345">
+ <label class="q" for="mePlace">Hospital or clinic</label><input type="text" id="mePlace">
+ <label class="q" for="mePhone">Phone (for urgent calls)</label><input type="tel" id="mePhone" inputmode="tel">
+ <button type="button" class="btn primary" id="meSave">Save</button>
+ <p class="ok" id="meOk" hidden>Saved.</p>
+ <div class="card srv">
+  <h2>Change my password</h2>
+  <label class="q" for="pw1">New password (at least 8 characters)</label><input type="password" id="pw1" autocomplete="new-password">
+  <label class="q" for="pw2">New password again</label><input type="password" id="pw2" autocomplete="new-password">
+  <p class="err" id="pwErr" hidden></p>
+  <button type="button" class="btn ghost" id="pwBtn">Change password</button>
+  <p class="ok" id="pwOk" hidden>Password changed.</p>
+ </div>
+ <div class="card loc">
+  <h2>Preview data</h2>
+  <p>Everything you type stays in this phone's browser. Clearing it removes all cases and your details.</p>
+  <button type="button" class="btn ghost" id="wipe">Clear all preview data</button>
+  <p class="ok" id="wipeOk" hidden>Cleared. The two sample cases are back.</p>
+ </div>
+</section>
+
+<!-- REFERRAL FEES (placeholder, his request) -->
+<section class="screen" id="fees">
+ <h1>Referral fees</h1>
+ <div class="card"><p>This page will be filled in later.</p></div>
+</section>
+
+<!-- SIGN IN (server) -->
+<section class="screen" id="login">
+ <h1>Sign in</h1>
+ <p class="hint">Doctors get a login from the admin. There is no self sign-up.</p>
+ <label class="q" for="liEmail">Email</label><input type="email" id="liEmail" autocomplete="username" inputmode="email">
+ <label class="q" for="liPw">Password</label><input type="password" id="liPw" autocomplete="current-password">
+ <p class="err" id="liErr" hidden></p>
+ <button type="button" class="btn primary" id="liBtn">Sign in</button>
+ <p class="hint">Forgot the password? Ask the admin to set a new one.</p>
+</section>
+
+<!-- FIRST-TIME SETUP (server, only while no admin exists) -->
+<section class="screen" id="setup">
+ <h1>First-time setup</h1>
+ <p>No admin login exists yet. Whoever fills this in first becomes the admin and adds every other doctor. Do it yourself, before you share the link with anyone.</p>
+ <label class="q" for="suName">Your full name, as it should appear on signed opinions</label><input type="text" id="suName" autocomplete="name">
+ <label class="q" for="suSpec">Your specialty</label><select id="suSpec"></select>
+ <label class="q" for="suReg">Medical registration number and council</label><input type="text" id="suReg" placeholder="For example: KMC 12345">
+ <label class="q" for="suEmail">Email for signing in</label><input type="email" id="suEmail" autocomplete="username" inputmode="email">
+ <label class="q" for="suPw">Password (at least 8 characters)</label><input type="password" id="suPw" autocomplete="new-password">
+ <label class="q" for="suPw2">Password again</label><input type="password" id="suPw2" autocomplete="new-password">
+ <p class="err" id="suErr" hidden></p>
+ <button type="button" class="btn primary" id="suBtn">Create the admin login</button>
+</section>
+
+<!-- DOCTORS (admin only) -->
+<section class="screen" id="doctors">
+ <h1>Doctors</h1>
+ <p class="hint">Only the admin sees this page. Name, specialty and registration number go on every signed opinion, so only you set them.</p>
+ <div class="card">
+  <h2>Add a doctor</h2>
+  <label class="q" for="dName">Full name</label><input type="text" id="dName">
+  <label class="q" for="dSpec">Specialty</label><select id="dSpec"></select>
+  <label class="q" for="dReg">Registration number and council</label><input type="text" id="dReg" placeholder="For example: KMC 12345">
+  <label class="q" for="dPlace">Hospital or clinic</label><input type="text" id="dPlace">
+  <label class="q" for="dPhone">Phone (for urgent calls)</label><input type="tel" id="dPhone" inputmode="tel">
+  <label class="q" for="dEmail">Email they will sign in with</label><input type="email" id="dEmail" inputmode="email">
+  <label class="q" for="dPw">Temporary password (at least 8 characters)</label><input type="text" id="dPw" autocomplete="off">
+  <div class="chips"><label><input type="checkbox" id="dAdmin"> Also an admin</label></div>
+  <p class="err" id="dErr" hidden></p>
+  <button type="button" class="btn primary" id="dAdd">Add this doctor</button>
+  <p class="ok" id="dOk" hidden></p>
+ </div>
+ <h2>Doctors with a login</h2>
+ <div id="docList"></div>
+</section>
+
+<!-- ABOUT -->
+<section class="screen" id="about">
+ <h1>What this is</h1>
+ <p>A fast way for one doctor to get another specialty's view on a case, without a phone chase or a referral letter. The AI does the groundwork. A named specialist checks, corrects and signs. Nothing goes out as an opinion without a signature.</p>
+ <div class="card">
+  <h2>What it is not</h2>
+  <ul>
+   <li>Not a replacement for the treating doctor. You examine the patient and decide; the opinion advises.</li>
+   <li>Not AI alone. No AI-only answer ever reaches a doctor as an opinion.</li>
+   <li>Not for emergencies that cannot wait. If the patient needs treatment now, treat first.</li>
+   <li>Not a guarantee. An opinion on records may be wrong when records are missing or unclear.</li>
+  </ul>
+ </div>
+ <div class="card">
+  <h2>How fast</h2>
+  <ul>
+   <li><b>Urgent</b> (patient on the table, in casualty or ICU): a phone call from the on-call specialist within 15 to 30 minutes; written opinion follows.</li>
+   <li><b>Same day</b>: signed opinion within 4 hours.</li>
+   <li><b>Routine</b>: signed opinion within 24 hours.</li>
+  </ul>
+  <p class="hint">These times hold only once each specialty has a named on-call rota.</p>
+ </div>
+ <p>Opinions stay in English, so doses and lab values are never translated.</p>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="viewer" role="dialog" aria-modal="true" aria-label="Report"><button type="button" id="viewClose">Close</button><div id="viewIn"></div></div>
+</main>
+
+<footer class="wrap">
+ <p>Doctor, your Assistant, from Cell Health, Bengaluru. No ads. Opinions are colleague to colleague.</p>
+ <p><a href="#about">About</a> · <a href="#fees">Referral fees</a> · <a href="#me">My details</a></p>
+</footer>
+
+<script>
+{
+/* ---------- Data tables: a doctor can check these line by line. ---------- */
+
+/* Names and welcome line. Everything after the welcome stays English (plan, section 7).
+   Every line except English is a DRAFT for a native speaker's check. */
+const LANGS = [
+ {k:'en', label:'English', name:'Doctor, your Assistant', line:'A colleague\'s view from another specialty, fast. AI groundwork. Specialist signed.', reviewed:true},
+ {k:'kn', label:'ಕನ್ನಡ', name:'ಡಾಕ್ಟ್ರೇ, ನಿಮ್ಮ ಅಸಿಸ್ಟೆಂಟ್', line:'ಬೇರೆ specialty ಡಾಕ್ಟರ್ ಅಭಿಪ್ರಾಯ, ಬೇಗ. AI ತಯಾರಿ ಮಾಡುತ್ತೆ, specialist ಸಹಿ ಮಾಡ್ತಾರೆ.'},
+ {k:'hi', label:'हिंदी', name:'डॉक्टर जी, आपका सहयोगी', line:'दूसरी specialty के डॉक्टर की राय, जल्दी। AI तैयारी करता है, specialist sign करते हैं।'},
+ {k:'mr', label:'मराठी', name:'डॉक्टर, आपला सहाय्यक', line:'दुसऱ्या specialty च्या डॉक्टरांचं मत, लवकर. AI तयारी करतं, specialist सही करतात.'},
+ {k:'ta', label:'தமிழ்', name:'டாக்டர், உங்கள் உதவியாளர்', line:'வேறு specialty மருத்துவரின் கருத்து, விரைவாக. AI முதல் வேலை செய்கிறது, specialist கையெழுத்திடுகிறார்.'},
+ {k:'te', label:'తెలుగు', name:'డాక్టర్ గారు, మీ అసిస్టెంట్', line:'వేరే specialty డాక్టర్ అభిప్రాయం, త్వరగా. AI ముందు పని చేస్తుంది, specialist సంతకం చేస్తారు.'},
+ {k:'ml', label:'മലയാളം', name:'ഡോക്ടർ, താങ്കളുടെ അസിസ്റ്റന്റ്', line:'മറ്റൊരു specialty ഡോക്ടറുടെ അഭിപ്രായം, വേഗത്തിൽ. AI ആദ്യ ജോലി ചെയ്യുന്നു, specialist ഒപ്പിടുന്നു.'}
+];
+
+/* Specialties. "on" = open now. Plan, section 4: start with three. */
+const SPECS = [
+ {k:'cardio', label:'Cardiology', on:true},
+ {k:'nephro', label:'Nephrology', on:true},
+ {k:'gp', label:'General physician', on:true},
+ {k:'uro', label:'Urology'},{k:'ctvs', label:'Cardiothoracic surgery'},{k:'pulm', label:'Pulmonology'},
+ {k:'obg', label:'Obstetrics and gynaecology'},{k:'endo', label:'Endocrinology'},{k:'neuro', label:'Neurology'},
+ {k:'gastro', label:'Gastroenterology / liver'},{k:'radio', label:'Radiology'}
+];
+
+/* What the requesting doctor must send, by type of question (plan, section 5). */
+const QTYPES = [
+ {k:'fit', label:'Fitness for surgery (heart)', need:['Planned operation and anaesthesia','ECG tracing','Echo report, with its date','Symptoms and effort tolerance','Current heart and blood thinner medicines','Recent haemoglobin, creatinine and sugar']},
+ {k:'kidney', label:'Drug dose and kidney', need:['Latest creatinine, with date','One older creatinine value','Weight','Full medicine list with doses','Potassium']},
+ {k:'angio', label:'Angiogram or echo review', need:['The full report','Images or video, where possible','Symptoms','Previous procedures']},
+ {k:'preg', label:'Medicine in pregnancy', need:['Weeks of pregnancy, or planning','The medicine, dose and reason','What has been tried before']},
+ {k:'img', label:'Chest X-ray or scan', need:['The image itself, clear and complete','Any older image for comparison']},
+ {k:'other', label:'Other question', need:[]}
+];
+
+const URG = [
+ {k:'urgent', label:'Urgent', ex:'Patient on the table, in casualty or ICU', target:'A phone call from the on-call specialist within 15 to 30 minutes. Written opinion follows.'},
+ {k:'same', label:'Same day', ex:'Pre-op clearance for tomorrow; rising creatinine on a new medicine', target:'Signed opinion within 4 hours.'},
+ {k:'routine', label:'Routine', ex:'Planned surgery next week; long-term medicine question', target:'Signed opinion within 24 hours.'}
+];
+
+/* Danger signs (plan, section 3). DRAFT: for Krish and the specialists to approve. */
+const DANGER = ['Chest pain with ECG changes','Very low oxygen level','Signs of stroke','Heavy bleeding','Very high potassium'];
+const LIMITS = {kHigh:6.5, spo2Low:90}; // DRAFT thresholds, to be approved
+
+const REPTYPES = ['ECG tracing','Echo report','Echo images or video','Doppler','Angiogram','Blood tests','X-ray or scan image','Scan report','Discharge summary','Prescription','Other'];
+const OLD_DAYS = 183; // a report older than about 6 months is shown in amber
+
+/* What the signing specialist ticks (plan, sections 6 and 7). */
+const CHECKS = [
+ {k:'q', t:'I answered the exact question asked, first.'},
+ {k:'same', t:'Same patient on every report: case number, age and sex match.'},
+ {k:'dates', t:'The reports are recent enough for this decision.'},
+ {k:'nums', t:'I checked the numbers against the reports, not only the summary.'},
+ {k:'img', t:'I looked at the ECG or image itself, or none was needed.'},
+ {k:'meds', t:'I reviewed the medicine list, doses and allergies.'},
+ {k:'red', t:'I resolved the red points.', onlyIfRed:true},
+ {k:'lim', t:'I said what cannot be decided without seeing the patient.'}
+];
+const FIXED = 'This opinion is based on the records sent. The treating doctor, who has examined the patient, makes the final decision.';
+
+/* ---------- Two sample cases, written by hand for this preview (no AI connected). ---------- */
+function samples(){
+ const now = Date.now();
+ return [
+ {id:'S-4821-0917', sample:true, created:now-50*60000, urgency:'same', spec:'cardio', qtype:'fit',
+  question:'Is this patient fit for elective right knee replacement under spinal anaesthesia?',
+  age:68, sex:'Male', ill:'Type 2 diabetes; high blood pressure; stent to LAD for stable angina, October 2025.',
+  meds:'Aspirin 75 mg once daily; clopidogrel 75 mg once daily; atorvastatin 40 mg at night; metformin 500 mg twice daily; telmisartan 40 mg once daily.',
+  allergy:'None known', plan:'Right total knee replacement next week, under spinal anaesthesia.',
+  danger:[], k:'', spo2:'', reps:[
+   {type:'ECG tracing', date:'2026-12-08', name:'Sample: no file'},
+   {type:'Echo report', date:'2026-03-02', name:'Sample: no file'},
+   {type:'Blood tests', date:'2026-12-07', name:'Sample: no file'}],
+  needs:{}, requester:{name:'Dr. A. Sample (orthopaedics)'}, status:'waiting',
+  gw:{
+   timeline:[
+    ['Stent to LAD, elective, for stable angina, 14 months ago','Discharge summary, Oct 2025'],
+    ['Echo: EF 55%, no regional wall motion abnormality','Echo report, 2 Mar 2026, line 4'],
+    ['ECG: sinus rhythm 72, no acute changes','ECG, 8 Dec 2026'],
+    ['Climbs two floors without chest pain or breathlessness','Referral note'],
+    ['Hb 12.8 g/dL; creatinine 1.1 mg/dL; HbA1c 7.4%','Blood tests, 7 Dec 2026']],
+   abnormal:['HbA1c 7.4%: above target, usually acceptable for planned surgery','Still on two antiplatelet drugs 14 months after the stent'],
+   draft:{answer:'From the heart\'s side, he is possibly fit for elective knee replacement under spinal anaesthesia, at low to moderate risk.',
+    reasons:'Good effort tolerance (two floors, more than 4 METs). Echo EF 55% with no wall motion abnormality. ECG on 8 Dec shows no acute changes. The stent was 14 months ago, past the usual 12 months of two antiplatelet drugs after an elective stent.',
+    watch:'Continue aspirin through surgery unless the surgeon judges the bleeding risk too high. Stop clopidogrel before the spinal (see red point). Whether clopidogrel needs restarting at all is for his cardiologist: at 14 months, one antiplatelet drug is often enough. Watch sugar around surgery.',
+    change:'New chest pain or breathlessness, a fall in effort tolerance, new ECG changes, or a lower EF on a fresh echo.',
+    callback:'If the anaesthetist wants to proceed while he is still on clopidogrel, or if surgery has to happen sooner.'},
+   refs:['ESC 2022 Guidelines on cardiovascular assessment and management of patients undergoing non-cardiac surgery. Halvorsen S, et al. Eur Heart J 2022;43:3826-3924.','ASRA Pain Medicine guidelines on regional anaesthesia in patients on antithrombotic therapy, 4th edition. Horlocker TT, et al. Reg Anesth Pain Med 2018;43:263-309.'],
+   cannot:['Echo images were not sent, only the typed report.'],
+   red:['The two AI checks disagree on clopidogrel: the draft says stop 5 days before the spinal; the second check says 7 days. The ASRA guideline range is 5 to 7 days.'],
+   amber:['Telmisartan on the morning of surgery is not addressed in the draft.']
+  }},
+ {id:'S-3307-5512', sample:true, created:now-3*3600000, urgency:'routine', spec:'nephro', qtype:'kidney',
+  question:'Creatinine has risen since starting telmisartan. Should I stop, reduce or continue it?',
+  age:59, sex:'Female', ill:'Type 2 diabetes; high blood pressure.',
+  meds:'Metformin 1000 mg twice daily; glimepiride 2 mg once daily; telmisartan 40 mg once daily (started 10 Sep 2026); atorvastatin 10 mg at night.',
+  allergy:'None known', plan:'Continue telmisartan if it is safe to do so.',
+  danger:[], k:'5.1', spo2:'', reps:[
+   {type:'Blood tests', date:'2026-08-02', name:'Sample: no file'},
+   {type:'Blood tests', date:'2026-11-20', name:'Sample: no file'}],
+  needs:{}, requester:{name:'Dr. B. Sample (physician)'}, status:'waiting',
+  gw:{
+   timeline:[
+    ['Creatinine 1.00 mg/dL','Blood tests, 2 Aug 2026'],
+    ['Telmisartan 40 mg started','Prescription, 10 Sep 2026'],
+    ['Creatinine 1.25 mg/dL; potassium 5.1 mmol/L','Blood tests, 20 Nov 2026'],
+    ['Weight 64 kg','Referral note']],
+   abnormal:['Creatinine up 25% from 1.00 to 1.25','Potassium 5.1: upper end of normal'],
+   draft:{answer:'Possibly continue telmisartan at the same dose, and recheck.',
+    reasons:'The rise is 25%. KDIGO 2021 suggests continuing an ARB unless creatinine rises by more than 30% within 4 weeks of starting it or raising the dose. Potassium 5.1 is at the upper end and needs watching.',
+    watch:'Recheck creatinine and potassium in 2 to 4 weeks. Ask about painkillers (NSAIDs), vomiting, diarrhoea or poor intake. Advise holding telmisartan and metformin during any illness with vomiting or diarrhoea.',
+    change:'Creatinine rising further, to more than 30% above 1.00; potassium rising above 5.5.',
+    callback:'If potassium is 6 or above, or creatinine rises quickly.'},
+   refs:['KDIGO 2021 Clinical Practice Guideline for the Management of Blood Pressure in Chronic Kidney Disease. Kidney Int 2021;99(3S):S1-S87.'],
+   cannot:['No urine albumin (ACR) was sent.'],
+   red:[],
+   amber:['Only two creatinine values; the trend after 20 Nov is unknown.','No mention of painkillers or recent illness.']
+  }}
+ ];
+}
+
+/* ---------- Storage (this phone only) ---------- */
+const KEY = 'dya-v1';
+/* Shared server. Row-level security on the server decides who sees what; this key is the public one, made to sit in a web page. */
+const SB_URL = 'https://echbukqqyotrojhixgze.supabase.co';
+const SB_KEY = 'sb_publishable_smBAjsg7ruYP1CHaBMfjRA_oLH9M6VU';
+const SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
+const SKEY = 'dya-srv-v1';
+let MODE = 'local', sb = null, ME = null, SETUP = false, SEEN = [], booted = false;
+let S = {me:{}, cases:[], lang:'en', mine:[]};
+let canStore = true;
+function load(){ try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); else S.cases = samples(); } catch(e){ canStore = false; S.cases = samples(); } }
+function save(){ if (MODE === 'server') { try { localStorage.setItem(SKEY, JSON.stringify({lang:S.lang, seen:SEEN})); } catch(e){} return true; } if (!canStore) return true; try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch(e){ return false; } }
+
+/* ---------- Helpers ---------- */
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function nl(s){ return esc(s).replace(/\n/g,'<br>'); }
+function specLabel(k){ const s = SPECS.find(x => x.k === k); return s ? s.label : k; }
+function qtLabel(k){ const s = QTYPES.find(x => x.k === k); return s ? s.label : k; }
+function urg(k){ return URG.find(x => x.k === k) || URG[2]; }
+function badge(c){ const u = c.urgency; return '<span class="badge b-' + u + '">' + esc(urg(u).label) + '</span>'; }
+function stBadge(c){ return c.status === 'signed' ? '<span class="badge b-signed">Signed</span>' : c.status === 'more' ? '<span class="badge b-more">Needs more</span>' : '<span class="badge b-wait">Waiting</span>'; }
+function ago(t){ const m = Math.round((Date.now() - t) / 60000); if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 48) return h + ' h ago'; return Math.round(h / 24) + ' days ago'; }
+function localDate(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function stamp(t){ const d = new Date(t); return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) + ', ' + d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}); }
+function daysOld(iso){ if (!iso) return null; const p = iso.split('-').map(Number); const d = new Date(p[0], p[1]-1, p[2]); return Math.floor((Date.now() - d.getTime()) / 86400000); }
+function newId(){ const a = new Uint32Array(2); try { crypto.getRandomValues(a); } catch(e){ a[0] = Math.random()*1e9; a[1] = Math.random()*1e9; } const n = String(a[0] % 10000).padStart(4,'0') + '-' + String(a[1] % 10000).padStart(4,'0'); return 'C-' + n; }
+function findCase(id){ return S.cases.find(c => c.id === id); }
+let cur = null; // id of the case on screen
+
+/* Red and amber points the app can work out by itself, without AI. */
+function autoPoints(c){
+ const red = [], amber = [];
+ (c.danger || []).forEach(d => red.push('Danger sign ticked by the requesting doctor: ' + d + '.'));
+ const k = parseFloat(c.k), s = parseFloat(c.spo2);
+ if (!isNaN(k) && k >= LIMITS.kHigh) red.push('Potassium ' + k + ' mmol/L (' + LIMITS.kHigh + ' or above).');
+ if (!isNaN(s) && s < LIMITS.spo2Low) red.push('SpO2 ' + s + '% (below ' + LIMITS.spo2Low + '%).');
+ Object.keys(c.needs || {}).forEach(n => { if (c.needs[n] === 'na') amber.push('Not sent: ' + n + '.'); });
+ (c.reps || []).forEach(r => { const d = daysOld(r.date); if (d === null) amber.push(r.type + ': no date given.'); else if (d > OLD_DAYS) amber.push(r.type + ' is more than 6 months old (' + r.date + ').'); });
+ return {red, amber};
+}
+function allPoints(c){ const a = autoPoints(c), g = c.gw || {}; return {red: a.red.concat(g.red || []), amber: a.amber.concat(g.amber || [])}; }
+function isUrgentNow(c){ return autoPoints(c).red.length > 0; }
+
+/* ---------- Language picker: changes the name and welcome only ---------- */
+function drawLangs(){
+ $('langs').innerHTML = LANGS.map(l => '<button type="button" data-l="' + l.k + '" aria-pressed="' + (S.lang === l.k) + '">' + esc(l.label) + '</button>').join('');
+}
+function drawWelcome(){
+ const l = LANGS.find(x => x.k === S.lang) || LANGS[0];
+ $('welcome').innerHTML = '<p class="nm" lang="' + l.k + '">' + esc(l.name) + '</p><p class="fr">from Cell Health</p><p lang="' + l.k + '">' + esc(l.line) + '</p>' +
+  (l.reviewed ? '' : '<p><span class="draftnote">Draft: needs a native speaker\'s check</span></p>') +
+  (l.k === 'en' ? '' : '<p class="hint">The rest of the app, and every opinion, stays in English so that doses and lab values are never translated.</p>');
+ document.documentElement.lang = 'en';
+}
+$('langBtn').addEventListener('click', () => { const o = $('langs').classList.toggle('open'); $('langBtn').setAttribute('aria-expanded', String(o)); });
+$('langs').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (!b) return; S.lang = b.dataset.l; save(); drawLangs(); drawWelcome(); $('langs').classList.remove('open'); $('langBtn').setAttribute('aria-expanded','false'); if (location.hash !== '#home') location.hash = 'home'; });
+$('meBtn').addEventListener('click', () => { location.hash = 'me'; });
+
+/* ---------- Ask form ---------- */
+let draftReps = [];
+function chips(el, name, list, type, labelOf){ el.innerHTML = list.map(x => '<label' + (x.on === undefined || x.on ? '' : ' class="off"') + '><input type="' + type + '" name="' + name + '" value="' + esc(x.k || x) + '"' + (x.on === undefined || x.on ? '' : ' disabled') + '> ' + esc(labelOf(x)) + (x.on === false || (x.k && x.on === undefined && SPECS.includes(x)) ? ' <small>(later)</small>' : '') + '</label>').join(''); }
+function drawAskStatic(){
+ chips($('dangerChips'), 'danger', DANGER, 'checkbox', x => x);
+ $('specChips').innerHTML = SPECS.map(s => '<label' + (s.on ? '' : ' class="off"') + '><input type="radio" name="spec" value="' + s.k + '"' + (s.on ? '' : ' disabled') + '> ' + esc(s.label) + (s.on ? '' : ' <small>(later)</small>') + '</label>').join('');
+ $('qtypeChips').innerHTML = QTYPES.map(q => '<label><input type="radio" name="qtype" value="' + q.k + '"> ' + esc(q.label) + '</label>').join('');
+ $('urgChips').innerHTML = URG.map(u => '<label><input type="radio" name="urg" value="' + u.k + '"> ' + esc(u.label) + '</label>').join('') ;
+}
+function radio(n){ const r = document.querySelector('input[name="' + n + '"]:checked'); return r ? r.value : ''; }
+function drawNeeds(){
+ const q = QTYPES.find(x => x.k === radio('qtype'));
+ if (!q) { $('needList').innerHTML = '<p class="hint">Choose the type of question above.</p>'; return; }
+ if (!q.need.length) { $('needList').innerHTML = '<p class="hint">No fixed checklist for this type. Send what the specialist will need.</p>'; return; }
+ const prev = {}; document.querySelectorAll('#needList input:checked').forEach(i => prev[i.name] = i.value);
+ $('needList').innerHTML = q.need.map((n, i) => '<div class="need"><b>' + esc(n) + '</b><div class="chips"><label><input type="radio" name="need' + i + '" value="sent"' + (prev['need'+i]==='sent'?' checked':'') + '> Sent</label><label><input type="radio" name="need' + i + '" value="na"' + (prev['need'+i]==='na'?' checked':'') + '> Not available</label></div></div>').join('');
+}
+document.addEventListener('change', e => { if (e.target.name === 'qtype') drawNeeds(); if (e.target.name === 'urg') { const u = urg(radio('urg')); $('askErr').hidden = true; } });
+
+function vague(q){ const t = q.trim().toLowerCase().replace(/[.!?]+$/,''); return t.length < 15 || /^(please )?(see|review|opinion|kindly see|pls see|advice|advise)( and advise| please)?$/.test(t); }
+$('question').addEventListener('blur', () => { const v = $('question').value; const w = $('qWarn'); if (v && vague(v)) { w.textContent = 'Please ask one clear question, so the specialist can answer your real decision.'; w.hidden = false; } else w.hidden = true; });
+
+/* Reports: photos are shrunk so the preview fits in the phone's browser storage. */
+function shrink(file){
+ return new Promise(res => {
+  const fr = new FileReader();
+  fr.onload = () => {
+   if (!/^image\//.test(file.type)) { res(file.size < 1500000 ? fr.result : ''); return; }
+   const img = new Image();
+   img.onload = () => { try { const m = 1400, r = Math.min(1, m / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * r); cv.height = Math.round(img.height * r); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/jpeg', 0.75)); } catch(e){ res(fr.result); } };
+   img.onerror = () => res('');
+   img.src = fr.result;
+  };
+  fr.onerror = () => res('');
+  fr.readAsDataURL(file);
+ });
+}
+$('files').addEventListener('change', async e => {
+ for (const f of Array.from(e.target.files || [])) {
+  const data = await shrink(f);
+  draftReps.push({type: /pdf/.test(f.type) ? 'Scan report' : 'Other', date:'', name:f.name, kind: /pdf/.test(f.type) ? 'pdf' : 'img', data, file:f});
+ }
+ e.target.value = '';
+ drawReps();
+});
+function repThumb(r, i, where){
+ if (r.data && r.kind === 'img') return '<img class="th" src="' + r.data + '" alt="' + esc(r.type) + '" data-view="' + where + ':' + i + '">';
+ return '<span class="th" data-view="' + where + ':' + i + '">' + (r.kind === 'pdf' ? 'PDF' : r.path ? 'Photo' : 'No file') + '</span>';
+}
+function drawReps(){
+ $('repList').innerHTML = draftReps.map((r, i) => '<div class="rep">' + repThumb(r, i, 'draft') + '<div class="bd"><select data-i="' + i + '" data-f="type">' + REPTYPES.map(t => '<option' + (t === r.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select><label class="hint" for="rd' + i + '">Date of the report</label><input type="date" id="rd' + i + '" data-i="' + i + '" data-f="date" value="' + esc(r.date) + '" max="' + localDate(new Date()) + '"><button type="button" class="rm" data-rm="' + i + '">Remove</button></div></div>').join('');
+}
+$('repList').addEventListener('input', e => { const i = e.target.dataset.i, f = e.target.dataset.f; if (i !== undefined && f) draftReps[i][f] = e.target.value; });
+$('repList').addEventListener('click', e => { const i = e.target.dataset.rm; if (i !== undefined) { draftReps.splice(+i, 1); drawReps(); } });
+
+function readForm(){
+ const q = QTYPES.find(x => x.k === radio('qtype'));
+ const needs = {};
+ if (q) q.need.forEach((n, i) => { needs[n] = radio('need' + i); });
+ return {
+  danger: Array.from(document.querySelectorAll('input[name=danger]:checked')).map(i => i.value),
+  k: $('kVal').value.trim(), spo2: $('spo2Val').value.trim(),
+  spec: radio('spec'), qtype: radio('qtype'), question: $('question').value.trim(), urgency: radio('urg'),
+  age: $('age').value.trim(), sex: $('sex').value, ill: $('ill').value.trim(), meds: $('meds').value.trim(),
+  allergy: $('allergy').value.trim(), plan: $('plan').value.trim(), needs
+ };
+}
+function checkForm(f){
+ const miss = [];
+ if (!f.spec) miss.push('the specialty');
+ if (!f.qtype) miss.push('the type of question');
+ if (!f.question || vague(f.question)) miss.push('one clear question');
+ if (f.question.length > 400) miss.push('a shorter question (400 letters at most)');
+ if (!f.urgency) miss.push('how urgent it is');
+ if (!f.age) miss.push('age'); if (!f.sex) miss.push('sex');
+ if (!f.meds) miss.push('current medicines (or write "none")');
+ if (!f.plan) miss.push('what you plan to do');
+ const open = Object.keys(f.needs).filter(n => !f.needs[n]);
+ if (open.length) miss.push('these, marked as sent or not available: ' + open.join('; '));
+ return miss;
+}
+function buildCase(f, forceUrgent){
+ const c = Object.assign({}, f);
+ c.id = newId(); c.created = Date.now(); c.status = 'waiting';
+ if (forceUrgent) c.urgency = 'urgent';
+ c.reps = draftReps.map(r => { const x = Object.assign({}, r); if (MODE !== 'server') delete x.file; return x; });
+ c.requester = {name: S.me.name || 'Requesting doctor', place: S.me.place || '', phone: S.me.phone || ''};
+ c.gw = null; // AI not connected in the preview
+ c.opened = {};
+ return c;
+}
+function submit(forceUrgent){
+ const f = readForm();
+ const miss = checkForm(f);
+ const err = $('askErr');
+ if (miss.length) { err.textContent = 'Please add ' + miss.join(', ') + '.'; err.hidden = false; if (err.scrollIntoView) err.scrollIntoView({block:'center'}); return; }
+ const c = buildCase(f, forceUrgent);
+ if (!forceUrgent && isUrgentNow(c)) { pending = f; $('urgWhy').innerHTML = autoPoints(c).red.map(r => '<li>' + esc(r) + '</li>').join(''); location.hash = 'urgent'; return; }
+ if (MODE === 'server') { srvSubmit(c); return; }
+ S.cases.push(c); S.mine.push(c.id);
+ if (!save()) { S.cases.pop(); S.mine.pop(); c.reps.forEach(r => r.data = ''); S.cases.push(c); S.mine.push(c.id); save(); }
+ resetForm();
+ $('sentNo').textContent = c.id; $('sentTarget').textContent = urg(c.urgency).target;
+ location.hash = 'sent';
+}
+let pending = null;
+$('sendBtn').addEventListener('click', () => submit(false));
+$('urgSend').addEventListener('click', () => submit(true));
+function resetForm(){ document.querySelectorAll('#ask input[type=checkbox],#ask input[type=radio]').forEach(i => i.checked = false); ['kVal','spo2Val','question','age','ill','meds','allergy','plan'].forEach(id => $(id).value = ''); $('sex').value = ''; draftReps = []; drawReps(); drawNeeds(); $('askErr').hidden = true; $('qWarn').hidden = true; }
+
+/* ---------- Lists ---------- */
+const ORDER = {urgent:0, same:1, routine:2};
+function caseCard(c, where){
+ const pts = allPoints(c);
+ const fu = c.followup && !c.followupAnswer ? ' <span class="badge b-more">Follow-up</span>' : '';
+ return '<button type="button" class="case' + (c.urgency === 'urgent' ? ' u' : '') + '" data-open="' + esc(c.id) + '" data-where="' + where + '">' + badge(c) + stBadge(c) + fu + (c.sample ? '<span class="badge b-routine">Sample</span>' : '') +
+  '<div class="q1">' + esc(c.question) + '</div><div class="meta">' + esc(c.id) + ' · ' + esc(specLabel(c.spec)) + ' · ' + esc(c.age) + ' ' + esc(c.sex) + ' · ' + ago(c.created) +
+  (where === 'inbox' && c.status !== 'signed' ? ' · ' + (pts.red.length ? '<b style="color:var(--red)">' + pts.red.length + ' red</b> ' : '') + (pts.amber.length ? pts.amber.length + ' amber' : '') : '') + '</div></button>';
+}
+function inboxCases(){
+ const only = MODE === 'server' ? S.me.spec : ($('onlyMine').checked && S.me.spec);
+ return S.cases.filter(c => (c.status !== 'signed' || (c.followup && !c.followupAnswer)) && (!only || c.spec === S.me.spec) && !(MODE === 'server' && ME && c.requesterId === ME.id))
+  .sort((a, b) => (ORDER[a.urgency] - ORDER[b.urgency]) || (a.created - b.created));
+}
+function drawInbox(){
+ const list = inboxCases();
+ $('inboxList').innerHTML = list.length ? list.map(c => caseCard(c, 'inbox')).join('') : '<div class="card"><p>No cases waiting.</p></div>';
+}
+function drawMine(){
+ const list = S.cases.filter(c => S.mine.includes(c.id)).sort((a, b) => b.created - a.created);
+ $('mineList').innerHTML = list.length ? list.map(c => caseCard(c, 'mine')).join('') : '<div class="card"><p>You have not sent a case yet.</p></div>';
+}
+function counts(){ const n = inboxCases().length; $('inboxCnt').textContent = n || ''; $('inboxCnt').hidden = !n; const m = S.cases.filter(c => S.mine.includes(c.id) && c.status === 'signed' && !c.seen).length; $('mineCnt').textContent = m || ''; $('mineCnt').hidden = !m; }
+$('onlyMine').addEventListener('change', drawInbox);
+document.addEventListener('click', e => {
+ const b = e.target.closest('[data-open]'); if (!b) return;
+ cur = b.dataset.open; const c = findCase(cur);
+ if (!c) return;
+ if (b.dataset.where === 'mine') { if (c.status === 'signed') { c.seen = true; markSeen(c.id); save(); } location.hash = c.status === 'signed' ? 'opinion' : 'opinion'; }
+ else location.hash = 'review';
+});
+$('reseed').addEventListener('click', () => { S.cases = S.cases.filter(c => !c.sample).concat(samples()); save(); drawInbox(); counts(); });
+
+/* ---------- Specialist review ---------- */
+function ptHtml(kind, i, text, c){
+ const id = kind + i, done = c.opened && c.opened[id];
+ return '<div class="pt ' + kind + (done ? ' done' : '') + '"><span class="lb">' + (kind === 'red' ? 'Red: ' : 'Amber: ') + '</span>' + esc(text) +
+  '<br><button type="button" data-ack="' + id + '" aria-pressed="' + !!done + '">' + (done ? 'Opened ✓' : 'I have looked at this') + '</button></div>';
+}
+function pointsOpen(c){ const p = allPoints(c); let n = 0; p.red.forEach((x, i) => { if (!(c.opened && c.opened['red' + i])) n++; }); p.amber.forEach((x, i) => { if (!(c.opened && c.opened['amber' + i])) n++; }); return n; }
+function drawReview(){
+ const c = findCase(cur);
+ if (!c) { $('revBody').innerHTML = '<p>Choose a case from the inbox.</p><a class="btn ghost" href="#inbox">Back to inbox</a>'; return; }
+ c.opened = c.opened || {};
+ const p = allPoints(c), g = c.gw;
+ const d = (c.signed && c.signed.text) || (g && g.draft) || {answer:'',reasons:'',watch:'',change:'',callback:''};
+ let h = '<p style="margin-top:14px">' + badge(c) + stBadge(c) + (c.sample ? '<span class="badge b-routine">Sample</span>' : '') + '</p>' +
+  '<h1>Case ' + esc(c.id) + '</h1><p class="hint">' + esc(c.age) + ' years, ' + esc(c.sex) + ' · for ' + esc(specLabel(c.spec)) + ' · ' + esc(qtLabel(c.qtype)) + ' · sent ' + ago(c.created) + ' by ' + esc(c.requester && c.requester.name) + (c.requester && c.requester.phone ? ' · <a href="tel:' + esc(c.requester.phone.replace(/[^0-9+]/g, '')) + '">Call ' + esc(c.requester.phone) + '</a>' : '') + '</p>';
+ if (c.sample) h += '<p class="sample">Sample case, written by hand for this preview. No AI is connected yet, and no specialist has checked this draft.</p>';
+ if (p.red.length || p.amber.length) h += '<h3>Look at these first</h3>' + p.red.map((t, i) => ptHtml('red', i, t, c)).join('') + p.amber.map((t, i) => ptHtml('amber', i, t, c)).join('');
+ h += '<h3>The question, word for word</h3><div class="qbox">' + esc(c.question) + '</div>';
+ h += '<h3>What the requesting doctor plans</h3><p>' + nl(c.plan) + '</p>';
+ if (g) {
+  h += '<h3>AI groundwork: the case in short</h3><ul class="facts">' + g.timeline.map(t => '<li>' + esc(t[0]) + ' <span>(' + esc(t[1]) + ')</span></li>').join('') + '</ul>';
+  if (g.abnormal.length) h += '<h3>Abnormal values and medicine clashes</h3><ul>' + g.abnormal.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+  if (g.cannot.length) h += '<h3>What it could not read, or was not sent</h3><ul>' + g.cannot.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+  h += '<h3>References used</h3><ul class="facts">' + g.refs.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+ } else {
+  h += '<div class="card"><h2>AI groundwork</h2><p>Not connected yet. When it is, a one-page summary with sources, a draft answer and two AI checks appear here within minutes. For now, write the answer yourself below and add your sources under Evidence.</p></div>';
+ }
+ h += '<h3>Illnesses, medicines and allergies</h3><p>' + nl(c.ill || 'Not given') + '</p><p><b>Medicines:</b> ' + nl(c.meds) + '</p><p><b>Allergies:</b> ' + esc(c.allergy || 'Not given') + '</p>';
+ if (c.k || c.spo2) h += '<p>' + (c.k ? '<b>Potassium:</b> ' + esc(c.k) + ' mmol/L ' : '') + (c.spo2 ? '<b>SpO2:</b> ' + esc(c.spo2) + '%' : '') + '</p>';
+ h += '<h3>Reports (' + (c.reps || []).length + ')</h3>' + ((c.reps || []).map((r, i) => '<div class="rep">' + repThumb(r, i, 'case') + '<div class="bd"><b>' + esc(r.type) + '</b><br><span class="hint">' + esc(r.date || 'No date') + ' · ' + esc(r.name) + '</span></div></div>').join('') || '<p class="hint">No reports attached.</p>');
+
+ if (c.followup && !c.followupAnswer) {
+  h += '<div class="card" style="border-color:var(--blue)"><h2>Follow-up question</h2><p>' + nl(c.followup) + '</p><label class="q" for="fuAns">Your answer</label><textarea id="fuAns"></textarea><button type="button" class="btn primary" id="fuSend">Send the answer</button></div>';
+ }
+ if (c.status !== 'signed') {
+  h += '<div class="card"><h2>Your opinion</h2>' + (g ? '<p class="hint">The draft is filled in. Change it in your own words wherever needed.</p>' : '') +
+   field('oAnswer', 'The answer (first line of the opinion)', d.answer) + field('oReasons', 'Main reasons, in three or four lines', d.reasons) +
+   field('oWatch', 'What to watch', d.watch) + field('oChange', 'What would change this answer', d.change) + field('oCall', 'When to call back', d.callback) +
+   evidenceBlock(c) +
+   '<h3>Before you sign</h3><div class="chips" id="checks">' + CHECKS.filter(k => !k.onlyIfRed || p.red.length).map(k => '<label><input type="checkbox" value="' + k.k + '"> ' + esc(k.t) + '</label>').join('') + '</div>' +
+   '<p class="hint" id="signWhy"></p><button type="button" class="btn primary" id="signBtn" disabled>Sign and send back</button>' +
+   '<details style="margin-top:12px"><summary><b>Other replies</b></summary>' +
+   '<label class="q" for="passTo">Outside my field: pass to</label><select id="passTo">' + SPECS.filter(s => s.on && s.k !== c.spec).map(s => '<option value="' + s.k + '">' + esc(s.label) + '</option>').join('') + '</select><button type="button" class="btn ghost" id="passBtn">Pass the case</button>' +
+   '<label class="q" for="moreTxt">I cannot answer without</label><textarea id="moreTxt" placeholder="For example: the ECG tracing itself, and a creatinine from the last week"></textarea><button type="button" class="btn ghost" id="moreBtn">Ask the requesting doctor for this</button></details></div>';
+ } else {
+  h += '<a class="btn primary" href="#opinion">See the signed opinion</a>';
+ }
+ h += '<a class="btn ghost" href="#inbox">Back to inbox</a>';
+ $('revBody').innerHTML = h;
+ refreshSign();
+}
+function field(id, label, val){ return '<label class="q" for="' + id + '">' + esc(label) + '</label><textarea id="' + id + '">' + esc(val) + '</textarea>'; }
+function signBlockers(c){
+ const why = [];
+ const open = pointsOpen(c); if (open) why.push('open the ' + open + ' red or amber point' + (open > 1 ? 's' : '') + ' above');
+ const boxes = Array.from(document.querySelectorAll('#checks input')); const un = boxes.filter(b => !b.checked).length; if (un) why.push('tick the ' + un + ' remaining check' + (un > 1 ? 's' : ''));
+ if (!$('oAnswer') || !$('oAnswer').value.trim()) why.push('write the answer');
+ if (!S.me.name || !S.me.reg || !S.me.spec) why.push(MODE === 'server' ? 'ask the admin to add your registration number and specialty' : 'add your name, specialty and registration number in My details');
+ return why;
+}
+function refreshSign(){
+ const c = findCase(cur); const b = $('signBtn'); if (!c || !b) return;
+ const why = signBlockers(c);
+ b.disabled = why.length > 0;
+ $('signWhy').textContent = why.length ? 'To sign: ' + why.join('; ') + '.' : 'Ready to sign as ' + S.me.name + ', ' + specLabel(S.me.spec) + ', ' + S.me.reg + '.';
+}
+$('revBody').addEventListener('click', e => {
+ const c = findCase(cur); if (!c) return;
+ if (evClick(e, c)) return;
+ const a = e.target.closest('[data-ack]');
+ if (a) { const k = a.dataset.ack, v = !c.opened[k]; c.opened[k] = v; save(); const y = scrollY; keepTyped(() => drawReview()); scrollTo(0, y);
+  if (MODE === 'server') sb.rpc('ack_point', {cid:c.id, pkey:k, val:v}).then(r => { if (r.error) { c.opened[k] = !v; keepTyped(() => drawReview()); toast(errText(r.error)); } }); return; }
+ if (e.target.id === 'signBtn' && !e.target.disabled) {
+  const text = {answer:$('oAnswer').value.trim(), reasons:$('oReasons').value.trim(), watch:$('oWatch').value.trim(), change:$('oChange').value.trim(), callback:$('oCall').value.trim()};
+  const dr = c.gw && c.gw.draft;
+  const checks = Array.from(document.querySelectorAll('#checks input:checked')).map(i => i.value), edited = dr ? JSON.stringify(dr) !== JSON.stringify(text) : true, ev = evFor(c).slice();
+  if (MODE === 'server') { act(() => sb.rpc('sign_case', {cid:c.id, txt:text, checks, ev, edited}), 'opinion'); return; }
+  c.signed = {text, by:S.me.name, spec:specLabel(S.me.spec), reg:S.me.reg, at:Date.now(), checks, edited}; c.evidence = ev;
+  c.status = 'signed'; save(); location.hash = 'opinion'; return;
+ }
+ if (e.target.id === 'passBtn' && MODE === 'server') { act(() => sb.rpc('pass_case', {cid:c.id, to_spec:$('passTo').value}), 'inbox'); return; }
+ if (e.target.id === 'passBtn') { const to = $('passTo').value; c.history = (c.history || []).concat('Passed from ' + specLabel(c.spec) + ' to ' + specLabel(to) + ' by ' + (S.me.name || 'a specialist') + ', ' + stamp(Date.now())); c.spec = to; c.opened = {}; save(); location.hash = 'inbox'; return; }
+ if (e.target.id === 'moreBtn') { const t = $('moreTxt').value.trim(); if (!t) { $('moreTxt').focus(); return; } if (MODE === 'server') { act(() => sb.rpc('ask_more', {cid:c.id, txt:t}), 'inbox'); return; } c.status = 'more'; c.moreNeeded = t; c.moreBy = S.me.name || 'The specialist'; save(); location.hash = 'inbox'; return; }
+ if (e.target.id === 'fuSend') { const t = $('fuAns').value.trim(); if (!t) return; if (MODE === 'server') { act(() => sb.rpc('answer_followup', {cid:c.id, txt:t}), 'opinion'); return; } c.followupAnswer = t; c.followupAt = Date.now(); c.followupBy = S.me.name || ''; save(); location.hash = 'opinion'; return; }
+});
+$('revBody').addEventListener('input', e => { if (e.target.id === 'evQ') evLinks(); refreshSign(); });
+$('revBody').addEventListener('change', refreshSign);
+
+/* ---------- Signed opinion (answer first) ---------- */
+function opinionText(c){
+ const s = c.signed, t = s.text;
+ return 'Another view from ' + s.spec + ', Doctor, your Assistant, from Cell Health\nCase ' + c.id + ' (' + c.age + ' years, ' + c.sex + ')\nQuestion: ' + c.question +
+  '\n\nAnswer: ' + t.answer + '\n\nMain reasons: ' + t.reasons + '\n\nWhat to watch: ' + t.watch + '\n\nWhat would change this answer: ' + t.change + '\n\nWhen to call back: ' + t.callback +
+  ((c.evidence || []).length ? '\n\nEvidence:\n' + c.evidence.map((x, i) => (i + 1) + '. ' + x.title + (x.url ? ' ' + x.url : '')).join('\n') : '') +
+  '\n\nSigned: ' + s.by + ', ' + s.spec + ', ' + s.reg + ', ' + stamp(s.at) + '\n\n' + FIXED + ' This is an opinion, not a guarantee.';
+}
+function drawOpinion(){
+ const c = findCase(cur);
+ if (!c) { $('opBody').innerHTML = '<p>Choose a case.</p><a class="btn ghost" href="#mine">My cases</a>'; return; }
+ if (c.status !== 'signed') {
+  $('opBody').innerHTML = '<p style="margin-top:14px">' + badge(c) + stBadge(c) + '</p><h1>Case ' + esc(c.id) + '</h1><div class="qbox">' + esc(c.question) + '</div>' +
+   (c.status === 'more' ? '<div class="pt amber"><span class="lb">The specialist needs more: </span>' + esc(c.moreNeeded) + '<br><span class="hint">' + esc(c.moreBy) + '. Send it and the case goes back to the inbox.</span></div><label class="q" for="moreReply">Your reply, or a note on what you added</label><textarea id="moreReply"></textarea><label class="btn ghost" for="moreFiles">Add reports</label><input type="file" id="moreFiles" accept="image/*,application/pdf" multiple hidden><p class="hint" id="moreAdded"></p><button type="button" class="btn primary" id="moreSend">Send back to the specialist</button>'
+    : '<p>Waiting for the specialist. ' + esc(urg(c.urgency).target) + '</p>') +
+   (c.history ? '<p class="hint">' + c.history.map(esc).join('<br>') + '</p>' : '') + '<a class="btn ghost" href="#mine">Back to my cases</a>';
+  return;
+ }
+ const s = c.signed, t = s.text;
+ let h = '<div class="opinion"><p style="margin-top:14px"><span class="stamp">Signed</span> ' + badge(c) + '</p>' +
+  '<h1>Another view from ' + esc(s.spec) + '</h1><p class="hint">Case ' + esc(c.id) + ' · ' + esc(c.age) + ' years, ' + esc(c.sex) + ' · ' + esc(qtLabel(c.qtype)) + '</p>' +
+  '<div class="qbox">' + esc(c.question) + '</div>' +
+  '<h3>Answer</h3><p><b>' + nl(t.answer) + '</b></p>' +
+  (t.reasons ? '<h3>Main reasons</h3><p>' + nl(t.reasons) + '</p>' : '') + (t.watch ? '<h3>What to watch</h3><p>' + nl(t.watch) + '</p>' : '') +
+  (t.change ? '<h3>What would change this answer</h3><p>' + nl(t.change) + '</p>' : '') + (t.callback ? '<h3>When to call back</h3><p>' + nl(t.callback) + '</p>' : '') +
+  evidenceList(c) +
+  '<div class="sig"><b>' + esc(s.by) + '</b>, ' + esc(s.spec) + '<br>Registration: ' + esc(s.reg) + '<br>' + esc(stamp(s.at)) + '</div>' +
+  '<p class="fixed">' + esc(FIXED) + '</p><p class="hint">This is an opinion, not a guarantee.</p></div>';
+ if (c.followupAnswer) h += '<div class="card"><h2>Follow-up</h2><p><b>Q:</b> ' + nl(c.followup) + '</p><p><b>A:</b> ' + nl(c.followupAnswer) + '</p><p class="hint">' + esc(c.followupBy) + ', ' + esc(stamp(c.followupAt)) + '</p></div>';
+ h += '<button type="button" class="btn primary" id="copyOp">Copy the opinion</button><a class="btn ghost" id="waOp" href="https://wa.me/?text=' + encodeURIComponent(opinionText(c)) + '" target="_blank" rel="noopener">Share on WhatsApp</a><p class="ok" id="copied" hidden>Copied.</p>';
+ h += '<div class="card"><h2>Did this help? (requesting doctor)</h2><div class="chips" id="fb">' + ['Changed my plan','Confirmed my plan','I disagree'].map(x => '<label><input type="radio" name="fb" value="' + x + '"' + (c.feedback === x ? ' checked' : '') + '> ' + x + '</label>').join('') + '</div>';
+ if (!c.followup) h += '<label class="q" for="fuQ">One follow-up question on this case is included</label><textarea id="fuQ"></textarea><button type="button" class="btn ghost" id="fuAsk">Ask the follow-up</button>';
+ else if (!c.followupAnswer) h += '<p class="hint">Follow-up sent: waiting for the specialist.</p>';
+ h += '</div><a class="btn ghost" href="#mine">My cases</a><a class="btn ghost" href="#inbox">Specialist inbox</a>';
+ $('opBody').innerHTML = h;
+}
+let moreReps = [];
+$('opBody').addEventListener('change', async e => {
+ const c = findCase(cur); if (!c) return;
+ if (e.target.name === 'fb') { c.feedback = e.target.value; save(); if (MODE === 'server') sb.rpc('set_feedback', {cid:c.id, fb:c.feedback}).then(r => { if (r.error) toast(errText(r.error)); }); }
+ if (e.target.id === 'moreFiles') { for (const f of Array.from(e.target.files || [])) { moreReps.push({type:'Other', date:'', name:f.name, kind: /pdf/.test(f.type) ? 'pdf' : 'img', data: await shrink(f), file:f}); } $('moreAdded').textContent = moreReps.length + ' report(s) added. Set type and date later in the finished app.'; }
+});
+$('opBody').addEventListener('click', e => {
+ const c = findCase(cur); if (!c) return;
+ if (e.target.id === 'copyOp') { const t = opinionText(c); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $('copied').hidden = false; }, () => { $('copied').textContent = 'Copy is blocked here. Use Share on WhatsApp.'; $('copied').hidden = false; }); }
+ if (e.target.id === 'fuAsk') { const t = $('fuQ').value.trim(); if (!t) return; if (MODE === 'server') { act(() => sb.rpc('ask_followup', {cid:c.id, q:t}), 'opinion'); return; } c.followup = t; save(); drawOpinion(); counts(); }
+ if (e.target.id === 'moreSend') { const t = $('moreReply').value.trim(); if (!t && !moreReps.length) return; if (MODE === 'server') { srvReplyMore(c, t); return; } c.reps = (c.reps || []).concat(moreReps); moreReps = []; c.history = (c.history || []).concat('Requesting doctor added: ' + (t || 'reports') + ' (' + stamp(Date.now()) + ')'); c.status = 'waiting'; c.opened = {}; save(); drawOpinion(); counts(); }
+});
+
+/* ---------- Report viewer ---------- */
+document.addEventListener('click', e => {
+ const v = e.target.closest('[data-view]'); if (!v) return;
+ const [where, i] = v.dataset.view.split(':');
+ const fc = findCase(cur); const r = where === 'draft' ? draftReps[+i] : ((fc && fc.reps) || [])[+i];
+ if (!r) return;
+ let inner = '';
+ if (MODE === 'server' && r.path && !r.data) { openStored(r); return; }
+ if (r.data && r.kind === 'img') inner = '<img src="' + r.data + '" alt="' + esc(r.type) + '">';
+ else if (r.data && r.kind === 'pdf') inner = '<p style="color:#fff">' + esc(r.name) + '</p><a style="color:#fff" href="' + r.data + '" target="_blank" rel="noopener">Open the PDF</a>';
+ else inner = '<p style="color:#fff">No file stored for this report' + (r.name ? ' (' + esc(r.name) + ')' : '') + '.</p>';
+ $('viewIn').innerHTML = inner; $('viewer').classList.add('on'); $('viewClose').focus();
+});
+$('viewClose').addEventListener('click', () => $('viewer').classList.remove('on'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('viewer').classList.remove('on'); });
+
+/* ---------- My details ---------- */
+function drawMe(){
+ $('meSpec').innerHTML = '<option value="">Choose</option>' + SPECS.map(s => '<option value="' + s.k + '"' + (S.me.spec === s.k ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('');
+ $('meName').value = S.me.name || ''; $('meReg').value = S.me.reg || ''; $('mePlace').value = S.me.place || ''; $('mePhone').value = S.me.phone || '';
+ ['meName','meSpec','meReg'].forEach(id => $(id).disabled = MODE === 'server');
+ $('meOk').hidden = true; $('wipeOk').hidden = true; $('pwOk').hidden = true; $('pwErr').hidden = true;
+}
+$('meSave').addEventListener('click', () => { if (MODE === 'server') { srvSaveMe(); return; } S.me = {name:$('meName').value.trim(), spec:$('meSpec').value, reg:$('meReg').value.trim(), place:$('mePlace').value.trim(), phone:$('mePhone').value.trim()}; save(); $('meOk').hidden = false; });
+$('wipe').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch(e){} S = {me:{}, cases:samples(), lang:S.lang, mine:[]}; save(); drawMe(); $('wipeOk').hidden = false; });
+
+/* ---------- Router ---------- */
+const SCREENS = ['home','ask','urgent','sent','mine','inbox','review','opinion','me','fees','about','login','setup','doctors'];
+const OPEN_SCREENS = ['login','setup','about','fees'];
+function show(){
+ let h = location.hash.replace('#','');
+ if (!SCREENS.includes(h)) h = 'home';
+ if (MODE !== 'server' && ['login','setup','doctors'].includes(h)) h = 'home';
+ if (MODE === 'server' && !ME && !OPEN_SCREENS.includes(h)) h = SETUP ? 'setup' : 'login';
+ if (MODE === 'server' && !ME && h === 'setup' && !SETUP) h = 'login';
+ if (MODE === 'server' && ME && (h === 'login' || h === 'setup')) h = 'home';
+ if (h === 'doctors' && !(ME && ME.is_admin)) h = 'home';
+ if (h === 'urgent' && !pending) h = 'ask';
+ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === h));
+ if (h === 'home') drawWelcome();
+ if (h === 'inbox') drawInbox();
+ if (h === 'mine') drawMine();
+ if (h === 'review') drawReview();
+ if (h === 'opinion') drawOpinion();
+ if (h === 'me') drawMe();
+ if (h === 'setup') drawSetup();
+ if (h === 'doctors') drawDoctors();
+ if (MODE === 'server' && ME && ['home','inbox','mine'].includes(h)) pull().then(ok => { if (ok && location.hash.replace('#','') === h) { if (h === 'inbox') drawInbox(); if (h === 'mine') drawMine(); counts(); } });
+ counts();
+ window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', show);
+
+/* ---------- Evidence: cited sources on each opinion (works in both modes) ---------- */
+const EVD = {};   // case id -> the sources the specialist is collecting, until signing
+let EVR = [];     // last PubMed results
+let EVQ = '';
+const EVKINDS = ['Guideline','Review','Trial','PubMed','Radiopaedia','Textbook','Other'];
+function evFor(c){
+ if (!EVD[c.id]) EVD[c.id] = (c.evidence && c.evidence.length) ? c.evidence.map(x => Object.assign({}, x)) : ((c.gw && c.gw.refs) || []).map(t => ({title:t, url:'', src:'Guideline'}));
+ return EVD[c.id];
+}
+function safeUrl(u){ try { const x = new URL(String(u || '')); return x.protocol === 'https:' ? x.href : ''; } catch(e){ return ''; } }
+function evItem(x){ const u = safeUrl(x.url); return (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a>' : esc(x.title)) + (x.src ? ' <span class="hint">(' + esc(x.src) + ')</span>' : ''); }
+function evidenceList(c){ const e = c.evidence || []; return e.length ? '<h3>Evidence</h3><ol class="ev">' + e.map(x => '<li>' + evItem(x) + '</li>').join('') + '</ol>' : ''; }
+function evidenceBlock(c){ return '<h3>Evidence</h3><p class="hint">Sources that back your answer. They print on the signed opinion as a numbered list. Check each one yourself before you sign.</p><div id="evBox">' + evBoxHtml(c) + '</div>'; }
+function evBoxHtml(c){
+ const list = evFor(c);
+ let h = list.length ? '<ol class="ev">' + list.map((x, i) => '<li>' + evItem(x) + ' <button type="button" class="linkbtn" data-evrm="' + i + '">Remove</button></li>').join('') + '</ol>' : '<p class="hint">No sources added yet.</p>';
+ h += '<label class="q" for="evQ">Look for a source</label><input type="text" id="evQ" value="' + esc(EVQ) + '" placeholder="For example: clopidogrel spinal anaesthesia">' +
+  '<div class="evr srv"><button type="button" id="evPub">Search PubMed here</button><button type="button" id="evGuide">Guidelines and reviews only</button></div>' +
+  '<p class="hint">Open a search in a new tab: <a id="evPubLink" target="_blank" rel="noopener" href="' + evHref('pub') + '">PubMed</a> · <a id="evRadLink" target="_blank" rel="noopener" href="' + evHref('rad') + '">Radiopaedia</a> · <a id="evWebLink" target="_blank" rel="noopener" href="' + evHref('web') + '">Web search</a>. Then add what you used below.</p>' +
+  '<div id="evRes"></div>' +
+  '<details><summary><b>Add a source by hand</b></summary><label class="q" for="evT">Title, first author, journal and year</label><input type="text" id="evT">' +
+  '<label class="q" for="evU">Link, starting https:// (optional)</label><input type="url" id="evU" inputmode="url">' +
+  '<label class="q" for="evS">Kind of source</label><select id="evS">' + EVKINDS.map(k => '<option>' + k + '</option>').join('') + '</select>' +
+  '<p class="err" id="evErr" hidden></p><button type="button" class="btn ghost" id="evAdd">Add this source</button></details>';
+ return h;
+}
+function evHref(w){
+ const q = encodeURIComponent(EVQ);
+ if (w === 'pub') return 'https://pubmed.ncbi.nlm.nih.gov/' + (q ? '?term=' + q : '');
+ if (w === 'rad') return 'https://radiopaedia.org/search' + (q ? '?q=' + q : '');
+ return 'https://www.google.com/search' + (q ? '?q=' + q : '');
+}
+function evLinks(){ EVQ = ($('evQ') || {}).value || ''; if ($('evPubLink')) { $('evPubLink').href = evHref('pub'); $('evRadLink').href = evHref('rad'); $('evWebLink').href = evHref('web'); } }
+function evRedraw(c){ const b = $('evBox'); if (b) b.innerHTML = evBoxHtml(c); }
+function evClick(e, c){
+ const t = e.target;
+ if (t.dataset && t.dataset.evrm !== undefined) { evFor(c).splice(+t.dataset.evrm, 1); evRedraw(c); return true; }
+ if (t.dataset && t.dataset.evpick !== undefined) {
+  const r = EVR[+t.dataset.evpick]; if (!r) return true;
+  const list = evFor(c);
+  if (list.length >= 20) { toast('Twenty sources is the limit.'); return true; }
+  if (!list.some(x => x.url === r.url)) list.push({title: r.title + (r.authors ? ' ' + r.authors + '.' : '') + (r.journal ? ' ' + r.journal : '') + (r.year ? ' ' + r.year : '') + '. PMID ' + r.pmid + '.', url:r.url, src:'PubMed'});
+  evRedraw(c); return true;
+ }
+ if (t.id === 'evAdd') {
+  const title = $('evT').value.trim(), raw = $('evU').value.trim(), url = raw ? safeUrl(raw) : '', err = $('evErr');
+  if (title.length < 5) { err.textContent = 'Write the title of the source.'; err.hidden = false; return true; }
+  if (raw && !url) { err.textContent = 'The link must start with https://'; err.hidden = false; return true; }
+  if (evFor(c).length >= 20) { err.textContent = 'Twenty sources is the limit.'; err.hidden = false; return true; }
+  evFor(c).push({title: title.slice(0, 400), url, src:$('evS').value}); evRedraw(c); return true;
+ }
+ if (t.id === 'evPub' || t.id === 'evGuide') { evSearch(t.id === 'evGuide' ? 'guideline' : 'any'); return true; }
+ return false;
+}
+async function evSearch(kind){
+ EVQ = $('evQ').value.trim();
+ const box = $('evRes');
+ if (EVQ.length < 3) { box.innerHTML = '<p class="err">Type a few words to search.</p>'; return; }
+ if (MODE !== 'server') { box.innerHTML = '<p class="hint">Searching inside the app needs the shared server. Use the links above.</p>'; return; }
+ box.innerHTML = '<p class="hint">Searching PubMed…</p>';
+ let r; try { r = await sb.functions.invoke('pubmed-search', {body:{q:EVQ, kind}}); } catch(e){ r = {error:e}; }
+ if (r.error || !r.data || r.data.error) { box.innerHTML = '<p class="err">' + esc(r.data && r.data.error ? r.data.error : errText(r.error)) + '</p>'; return; }
+ EVR = r.data.results || [];
+ box.innerHTML = EVR.length ? '<p class="hint">' + EVR.length + ' results from PubMed. Open one to check it before you add it.</p>' + EVR.map((x, i) => '<div class="evr"><a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a><br><span class="hint">' + esc([x.authors, x.journal, x.year].filter(Boolean).join(' · ')) + (x.types && x.types.length ? ' · ' + esc(x.types.slice(0, 2).join(', ')) : '') + '</span><br><button type="button" data-evpick="' + i + '">Add to evidence</button></div>').join('') : '<p class="hint">Nothing found. Try other words.</p>';
+}
+/* Keep what the specialist has typed when part of the review screen is redrawn. */
+function keepTyped(fn){
+ const box = $('revBody'), vals = {};
+ box.querySelectorAll('textarea[id], input[id]:not([type=checkbox]), select[id]').forEach(i => vals[i.id] = i.value);
+ const ticks = Array.from(box.querySelectorAll('#checks input:checked')).map(i => i.value);
+ fn();
+ Object.keys(vals).forEach(id => { if ($(id)) $(id).value = vals[id]; });
+ box.querySelectorAll('#checks input').forEach(i => { if (ticks.includes(i.value)) i.checked = true; });
+ refreshSign();
+}
+
+/* ---------- Shared server ---------- */
+function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 6000); }
+function errText(e){
+ const m = String((e && (e.message || e.error_description)) || e || '');
+ if (/fetch|network|load failed|timed out/i.test(m)) return 'Could not reach the server. Check the internet and try again.';
+ if (/jwt|not authenticated|refresh token/i.test(m)) return 'Your sign-in has ended. Please sign in again.';
+ return m || 'Something went wrong. Try again.';
+}
+function go(h){ if (location.hash.replace('#','') === h) show(); else location.hash = h; }
+function markSeen(id){ if (!SEEN.includes(id)) SEEN.push(id); }
+function withTimeout(p, ms){ return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), ms))]); }
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load failed')); document.head.appendChild(s); }); }
+function num(v){ const n = parseFloat(v); return isNaN(n) ? null : n; }
+function specOpts(sel){ return SPECS.filter(s => s.on).map(s => '<option value="' + s.k + '"' + (s.k === sel ? ' selected' : '') + '>' + esc(s.label) + '</option>').join(''); }
+
+function applyMode(){
+ document.body.classList.toggle('srvmode', MODE === 'server');
+ if (MODE === 'server') {
+  $('proto').textContent = 'Prototype, not for patients. Use made-up cases only. Cases are shared with the doctors who have a login here.';
+  try { const x = JSON.parse(localStorage.getItem(SKEY) || '{}'); if (x.lang) S.lang = x.lang; SEEN = x.seen || []; } catch(e){}
+  S.cases = []; S.mine = []; S.me = {};
+  drawLangs();
+ }
+ drawHead();
+}
+function drawHead(){
+ $('docBtn').hidden = !(ME && ME.is_admin);
+ $('outBtn').hidden = !(MODE === 'server' && ME);
+ $('meBtn').hidden = MODE === 'server' && !ME;
+}
+function fromRow(r){
+ return {id:r.id, created:new Date(r.created_at).getTime(), spec:r.spec, qtype:r.qtype, urgency:r.urgency, question:r.question, plan:r.plan || '',
+  age:r.age, sex:r.sex, ill:r.ill || '', meds:r.meds || '', allergy:r.allergy || '', danger:r.danger || [],
+  k:r.k == null ? '' : String(r.k), spo2:r.spo2 == null ? '' : String(r.spo2), needs:r.needs || {}, reps:r.reps || [],
+  status:r.status, gw:r.gw || null, opened:r.opened || {}, signed:r.signed || null, evidence:r.evidence || [], feedback:r.feedback || '',
+  followup:r.followup || '', followupAnswer:r.followup_answer || '', followupAt:r.followup_at ? new Date(r.followup_at).getTime() : null, followupBy:r.followup_by || '',
+  moreNeeded:r.more_needed || '', moreBy:r.more_by || '', history:(r.history && r.history.length) ? r.history : null,
+  requester:{name:r.requester_name || '', phone:r.requester_phone || ''}, requesterId:r.requester, seen:SEEN.includes(r.id)};
+}
+async function pull(){
+ if (MODE !== 'server' || !ME) return false;
+ let r; try { r = await sb.from('cases').select('*').order('created_at', {ascending:false}).limit(300); } catch(e){ r = {error:e}; }
+ if (r.error) { toast(errText(r.error)); return false; }
+ S.cases = (r.data || []).map(fromRow);
+ S.mine = S.cases.filter(c => c.requesterId === ME.id).map(c => c.id);
+ return true;
+}
+async function afterLogin(){
+ let u = null; try { u = (await sb.auth.getUser()).data.user; } catch(e){}
+ if (!u) { ME = null; drawHead(); return 'net'; }
+ const r = await sb.from('profiles').select('*').eq('id', u.id).maybeSingle();
+ if (r.error || !r.data || !r.data.active) { await sb.auth.signOut(); ME = null; drawHead(); return r.error ? 'net' : 'off'; }
+ ME = r.data;
+ S.me = {name:ME.name || '', spec:ME.spec || '', reg:ME.reg || '', place:ME.place || '', phone:ME.phone || ''};
+ drawHead(); await pull(); return true;
+}
+async function act(fn, goTo){
+ let r; try { r = await fn(); } catch(e){ r = {error:e}; }
+ if (r && r.error) { toast(errText(r.error)); return false; }
+ await pull();
+ if (goTo) go(goTo);
+ return true;
+}
+function dataBlob(d){ const p = d.split(','), m = /:(.*?);/.exec(p[0])[1], bin = atob(p[1]), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], {type:m}); }
+async function uploadReps(list, caseId){
+ const reps = [], failed = [];
+ for (let i = 0; i < list.length; i++) {
+  const r = list[i], m = {type:r.type, date:r.date || '', name:r.name || '', kind:r.kind};
+  let blob = null;
+  if (r.kind === 'img' && r.data) blob = dataBlob(r.data);
+  else if (r.file && r.file.size <= 10 * 1024 * 1024) blob = r.file;
+  if (blob) {
+   const path = ME.id + '/' + caseId + '/' + Date.now() + '-' + i + '-' + String(r.name || 'file').replace(/[^A-Za-z0-9._-]/g, '_').slice(-60);
+   let up; try { up = await sb.storage.from('reports').upload(path, blob, {contentType: blob.type || (r.kind === 'pdf' ? 'application/pdf' : 'image/jpeg'), upsert:false}); } catch(e){ up = {error:e}; }
+   if (up.error) failed.push(r.name || 'a report'); else m.path = path;
+  } else failed.push(r.name || 'a report');
+  reps.push(m);
+ }
+ return {reps, failed};
+}
+let sending = false;
+async function srvSubmit(c){
+ if (sending) return; sending = true;
+ const err = $('askErr'), btns = [$('sendBtn'), $('urgSend')];
+ btns.forEach(b => b.disabled = true);
+ try {
+  const {reps, failed} = await uploadReps(draftReps, c.id);
+  const row = {id:c.id, spec:c.spec, qtype:c.qtype, urgency:c.urgency, question:c.question, plan:c.plan, age:parseInt(c.age, 10) || null, sex:c.sex,
+   ill:c.ill, meds:c.meds, allergy:c.allergy, danger:c.danger, k:num(c.k), spo2:num(c.spo2), needs:c.needs, reps};
+  const r = await sb.from('cases').insert(row);
+  if (r.error) throw r.error;
+  await pull();
+  resetForm(); pending = null;
+  $('sentNo').textContent = c.id; $('sentTarget').textContent = urg(c.urgency).target;
+  go('sent');
+  if (failed.length) toast('Sent, but these files could not be uploaded: ' + failed.join(', ') + '. Only photos and PDFs up to 10 MB go through.');
+ } catch(e) { err.textContent = errText(e); err.hidden = false; }
+ finally { sending = false; btns.forEach(b => b.disabled = false); }
+}
+async function srvReplyMore(c, t){
+ const b = $('moreSend'); if (b) b.disabled = true;
+ try {
+  const {reps, failed} = await uploadReps(moreReps, c.id);
+  const r = await sb.rpc('reply_more', {cid:c.id, txt:t, new_reps:reps});
+  if (r.error) throw r.error;
+  moreReps = []; await pull(); drawOpinion(); counts();
+  if (failed.length) toast('Sent, but these files could not be uploaded: ' + failed.join(', ') + '.');
+ } catch(e) { toast(errText(e)); if (b) b.disabled = false; }
+}
+async function openStored(r){
+ $('viewIn').innerHTML = '<p style="color:#fff">Opening…</p>'; $('viewer').classList.add('on'); $('viewClose').focus();
+ let d; try { d = await sb.storage.from('reports').download(r.path); } catch(e){ d = {error:e}; }
+ if (d.error) { $('viewIn').innerHTML = '<p style="color:#fff">Could not open this report. ' + esc(errText(d.error)) + '</p>'; return; }
+ const u = URL.createObjectURL(d.data);
+ $('viewIn').innerHTML = r.kind === 'img' ? '<img src="' + u + '" alt="' + esc(r.type) + '">' : '<p style="color:#fff">' + esc(r.name) + '</p><a style="color:#fff" href="' + u + '" target="_blank" rel="noopener">Open the PDF</a>';
+}
+async function srvSaveMe(){
+ const r = await sb.rpc('update_my_details', {p_name:ME.name, p_place:$('mePlace').value.trim(), p_phone:$('mePhone').value.trim()});
+ if (r.error) { toast(errText(r.error)); return; }
+ await afterLogin(); drawMe(); $('meOk').hidden = false;
+}
+$('pwBtn').addEventListener('click', async () => {
+ const a = $('pw1').value, b = $('pw2').value, e = $('pwErr');
+ e.hidden = true; $('pwOk').hidden = true;
+ if (a.length < 8) { e.textContent = 'Use at least 8 characters.'; e.hidden = false; return; }
+ if (a !== b) { e.textContent = 'The two passwords are not the same.'; e.hidden = false; return; }
+ const r = await sb.auth.updateUser({password:a});
+ if (r.error) { e.textContent = errText(r.error); e.hidden = false; return; }
+ $('pw1').value = ''; $('pw2').value = ''; $('pwOk').hidden = false;
+});
+
+/* Sign in */
+$('liBtn').addEventListener('click', async () => {
+ const e = $('liErr'), email = $('liEmail').value.trim(), pw = $('liPw').value;
+ e.hidden = true;
+ if (!email || !pw) { e.textContent = 'Type your email and password.'; e.hidden = false; return; }
+ $('liBtn').disabled = true;
+ try {
+  let r; try { r = await sb.auth.signInWithPassword({email, password:pw}); } catch(x){ r = {error:x}; }
+  if (r.error) { e.textContent = /invalid/i.test(r.error.message || '') ? 'That email and password do not match a login here.' : errText(r.error); e.hidden = false; return; }
+  const ok = await afterLogin();
+  if (ok !== true) { e.textContent = ok === 'off' ? 'This login is switched off. Ask the admin.' : 'Could not reach the server. Check the internet and try again.'; e.hidden = false; return; }
+  $('liPw').value = ''; go('home');
+ } finally { $('liBtn').disabled = false; }
+});
+$('outBtn').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch(e){} ME = null; S.cases = []; S.mine = []; S.me = {}; drawHead(); go('login'); });
+$('docBtn').addEventListener('click', () => go('doctors'));
+$('refreshInbox').addEventListener('click', async () => { if (await pull()) { drawInbox(); counts(); } });
+
+/* First-time setup: only while no admin exists on the server. */
+function drawSetup(){ if (!$('suSpec').options.length) $('suSpec').innerHTML = '<option value="">Choose</option>' + specOpts(''); }
+$('suBtn').addEventListener('click', async () => {
+ const e = $('suErr'), f = {name:$('suName').value.trim(), spec:$('suSpec').value, reg:$('suReg').value.trim(), email:$('suEmail').value.trim(), pw:$('suPw').value};
+ e.hidden = true;
+ const miss = [];
+ if (f.name.length < 3) miss.push('your full name'); if (!f.spec) miss.push('your specialty'); if (f.reg.length < 3) miss.push('your registration number');
+ if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) miss.push('a working email'); if (f.pw.length < 8) miss.push('a password of at least 8 characters');
+ else if (f.pw !== $('suPw2').value) miss.push('the same password twice');
+ if (miss.length) { e.textContent = 'Please add ' + miss.join(', ') + '.'; e.hidden = false; return; }
+ $('suBtn').disabled = true;
+ try {
+  let r = await sb.rpc('bootstrap_admin', {p_email:f.email, p_password:f.pw, p_name:f.name, p_spec:f.spec, p_reg:f.reg});
+  if (r.error) { e.textContent = errText(r.error); e.hidden = false; return; }
+  SETUP = false;
+  r = await sb.auth.signInWithPassword({email:f.email, password:f.pw});
+  if (r.error) { e.textContent = 'The admin login was made, but signing in failed. Use the sign-in page.'; e.hidden = false; return; }
+  if (await afterLogin() === true) { $('suPw').value = ''; $('suPw2').value = ''; go('doctors'); }
+ } finally { $('suBtn').disabled = false; }
+});
+
+/* Doctors (admin only). The server refuses these to anyone who is not an admin. */
+let DOCS = [];
+async function drawDoctors(){
+ if (!$('dSpec').options.length) $('dSpec').innerHTML = '<option value="">Choose</option>' + specOpts('');
+ const box = $('docList');
+ box.innerHTML = '<p class="hint">Loading…</p>';
+ const r = await sb.from('profiles').select('*').order('created_at');
+ if (r.error) { box.innerHTML = '<p class="err">' + esc(errText(r.error)) + '</p>'; return; }
+ DOCS = r.data || [];
+ box.innerHTML = DOCS.map(d => '<div class="doc' + (d.active ? '' : ' off') + '" data-doc="' + esc(d.id) + '"><b>' + esc(d.name) + '</b>' +
+  (d.is_admin ? ' <span class="badge b-signed">Admin</span>' : '') + (d.active ? '' : ' <span class="badge b-more">Switched off</span>') +
+  '<br>' + esc(specLabel(d.spec)) + ' · ' + esc(d.reg || 'No registration number') +
+  '<br><span class="hint">' + esc(d.email) + (d.place ? ' · ' + esc(d.place) : '') + (d.phone ? ' · ' + esc(d.phone) : '') + '</span><br>' +
+  (d.id === ME.id ? '' : '<button type="button" data-da="toggle">' + (d.active ? 'Switch off' : 'Switch on') + '</button>') +
+  '<button type="button" data-da="pw">Set a new password</button><button type="button" data-da="edit">Change details</button><div class="dx"></div></div>').join('');
+}
+$('docList').addEventListener('click', async e => {
+ const b = e.target.closest('[data-da]'), card = e.target.closest('[data-doc]'); if (!b || !card) return;
+ const d = DOCS.find(x => x.id === card.dataset.doc), dx = card.querySelector('.dx'); if (!d) return;
+ const a = b.dataset.da;
+ if (a === 'toggle') { const r = await sb.rpc('admin_update_doctor', {p_id:d.id, p_spec:null, p_reg:null, p_active:!d.active}); if (r.error) toast(errText(r.error)); drawDoctors(); }
+ if (a === 'pw') dx.innerHTML = '<label class="q">New temporary password (at least 8 characters)</label><input type="text" class="npw" autocomplete="off"><button type="button" data-da="pwsave">Save the new password</button>';
+ if (a === 'pwsave') {
+  const v = dx.querySelector('.npw').value;
+  if (v.length < 8) { toast('Use at least 8 characters.'); return; }
+  const r = await sb.rpc('admin_set_password', {p_id:d.id, p_password:v});
+  dx.innerHTML = r.error ? '<p class="err">' + esc(errText(r.error)) + '</p>' : '<p class="ok">New password set. Tell ' + esc(d.name) + ' yourself, and ask them to change it in My details.</p>';
+ }
+ if (a === 'edit') dx.innerHTML = '<label class="q">Full name</label><input type="text" class="nn" value="' + esc(d.name) + '"><label class="q">Specialty</label><select class="ns">' + specOpts(d.spec) + '</select><label class="q">Registration number and council</label><input type="text" class="nr" value="' + esc(d.reg) + '"><button type="button" data-da="editsave">Save the changes</button>';
+ if (a === 'editsave') {
+  const n = dx.querySelector('.nn').value.trim(), s = dx.querySelector('.ns').value, g = dx.querySelector('.nr').value.trim();
+  if (n.length < 3) { toast('Write the full name.'); return; }
+  let r = n !== d.name ? await sb.rpc('admin_rename_doctor', {p_id:d.id, p_name:n}) : {};
+  if (!r.error) r = await sb.rpc('admin_update_doctor', {p_id:d.id, p_spec:s, p_reg:g, p_active:null});
+  if (r.error) { toast(errText(r.error)); return; }
+  if (d.id === ME.id) await afterLogin();
+  drawDoctors();
+ }
+});
+$('dAdd').addEventListener('click', async () => {
+ const e = $('dErr'), ok = $('dOk'), f = {name:$('dName').value.trim(), spec:$('dSpec').value, reg:$('dReg').value.trim(), place:$('dPlace').value.trim(), phone:$('dPhone').value.trim(), email:$('dEmail').value.trim(), pw:$('dPw').value};
+ e.hidden = true; ok.hidden = true;
+ const miss = [];
+ if (f.name.length < 3) miss.push('the full name'); if (!f.spec) miss.push('the specialty');
+ if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) miss.push('a working email'); if (f.pw.length < 8) miss.push('a temporary password of at least 8 characters');
+ if (miss.length) { e.textContent = 'Please add ' + miss.join(', ') + '.'; e.hidden = false; return; }
+ $('dAdd').disabled = true;
+ const r = await sb.rpc('create_doctor', {p_email:f.email, p_password:f.pw, p_name:f.name, p_spec:f.spec, p_reg:f.reg, p_place:f.place, p_phone:f.phone, p_admin:$('dAdmin').checked});
+ $('dAdd').disabled = false;
+ if (r.error) { e.textContent = errText(r.error); e.hidden = false; return; }
+ ok.textContent = 'Added ' + f.name + '. Give them the email and the temporary password yourself, and ask them to change the password in My details.';
+ ok.hidden = false;
+ ['dName','dReg','dPlace','dPhone','dEmail','dPw'].forEach(id => $(id).value = ''); $('dSpec').value = ''; $('dAdmin').checked = false;
+ drawDoctors();
+});
+
+/* Look for new cases every 30 seconds on the lists. */
+setInterval(() => {
+ if (MODE !== 'server' || !ME || document.hidden) return;
+ const h = location.hash.replace('#','') || 'home';
+ if (!['home','inbox','mine'].includes(h)) return;
+ pull().then(ok => { if (!ok) return; if (h === 'inbox') drawInbox(); if (h === 'mine') drawMine(); counts(); });
+}, 30000);
+
+async function boot(){
+ load(); drawLangs(); drawAskStatic(); drawReps();
+ try {
+  if (!window.supabase) await withTimeout(loadScript(SB_JS), 8000);
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
+  const r = await withTimeout(sb.rpc('admin_exists'), 8000);
+  if (r.error) throw r.error;
+  MODE = 'server'; SETUP = !r.data;
+ } catch(e) { MODE = 'local'; sb = null; }
+ applyMode();
+ booted = true;
+ if (MODE === 'server') { try { const s = await sb.auth.getSession(); if (s.data && s.data.session) await afterLogin(); } catch(e){} }
+ show();
+}
+boot();
+window.DYA = {S: () => S, autoPoints, vague, checkForm, LIMITS, mode: () => MODE, me: () => ME, ready: () => booted};
+
+}
+</script>
+</body>
+</html>
