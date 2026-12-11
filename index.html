@@ -303,11 +303,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 <!-- FIRST-TIME SETUP (server, only while no admin exists) -->
 <section class="screen" id="setup">
  <h1>First-time setup</h1>
- <p>No admin login exists yet. Whoever fills this in first becomes the admin and adds every other doctor. Do it yourself, before you share the link with anyone.</p>
+ <p>No admin login exists yet. The admin adds every other doctor. Only the owner's email can do this setup; any other email is refused.</p>
  <label class="q" for="suName">Your full name, as it should appear on signed opinions</label><input type="text" id="suName" autocomplete="name">
  <label class="q" for="suSpec">Your specialty</label><select id="suSpec"></select>
  <label class="q" for="suReg">Medical registration number and council</label><input type="text" id="suReg" placeholder="For example: KMC 12345">
- <label class="q" for="suEmail">Email for signing in</label><input type="email" id="suEmail" autocomplete="username" inputmode="email">
+ <label class="q" for="suEmail">Owner's email for signing in</label><input type="email" id="suEmail" autocomplete="username" inputmode="email">
  <label class="q" for="suPw">Password (at least 8 characters)</label><input type="password" id="suPw" autocomplete="new-password">
  <label class="q" for="suPw2">Password again</label><input type="password" id="suPw2" autocomplete="new-password">
  <p class="err" id="suErr" hidden></p>
