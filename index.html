@@ -87,6 +87,8 @@ textarea{min-height:80px;resize:vertical}
 .rep{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:12px;padding:8px;margin:8px 0}
 .rep .th{flex:none;width:64px;height:80px;border-radius:8px;object-fit:cover;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--soft);font-size:.8rem;cursor:pointer}
 .rep .bd{flex:1}
+.pick{display:flex;gap:8px;flex-wrap:wrap}.pick .btn{flex:1 1 140px}
+.filmnote{color:var(--amber,#9a5b00);font-weight:700;font-size:.9rem;margin:2px 0 6px}
 .rep select,.rep input{min-height:44px;margin:2px 0 6px}
 .rm{background:none;border:0;color:var(--red);font:inherit;font-weight:700;text-decoration:underline;padding:4px 0;cursor:pointer}
 .caseid{border:2px dashed var(--blue);background:var(--okbg);border-radius:12px;padding:10px 12px;margin:10px 0}
@@ -197,8 +199,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 
  <h3>Reports</h3>
  <p class="hint">Photos or PDFs. For an ECG or an image, send the tracing or picture itself, not only the typed report. Cover the patient's name before you take the photo.</p>
- <label class="btn ghost" for="files">Add reports (photo or PDF)</label>
+ <div class="pick">
+  <label class="btn ghost" for="cam">Take photo</label>
+  <label class="btn ghost" for="files">From gallery or PDF</label>
+ </div>
+ <input type="file" id="cam" accept="image/*" capture="environment" hidden>
  <input type="file" id="files" accept="image/*,application/pdf" multiple hidden>
+ <p class="hint">Choose the type of each report after adding it. Hold the phone flat over the report, in good light, so every number can be read.</p>
  <div id="repList"></div>
 
  <h3>Must have, for this type of question</h3>
@@ -416,7 +423,9 @@ const URG = [
 const DANGER = ['Chest pain with ECG changes','Very low oxygen level','Signs of stroke','Heavy bleeding','Very high potassium'];
 const LIMITS = {kHigh:6.5, spo2Low:90}; // DRAFT thresholds, to be approved
 
-const REPTYPES = ['ECG tracing','Echo report','Echo images or video','Doppler','Angiogram','Blood tests','X-ray or scan image','Scan report','Discharge summary','Prescription','Other'];
+const FILM = 'Photo of a film (X-ray, CT or MRI)';
+const FILMNOTE = 'A photo of a film is hard to read. Please also send the signed report of the radiologist.';
+const REPTYPES = ['Blood tests','ECG tracing','Echo report','Echo images or video','Doppler','Angiogram','CT, MRI or ultrasound report','X-ray image', FILM,'Discharge summary','Prescription','Other'];
 const OLD_DAYS = 183; // a report older than about 6 months is shown in amber
 
 /* What the signing specialist ticks (plan, sections 6 and 7). */
@@ -589,22 +598,27 @@ function shrink(file){
   fr.readAsDataURL(file);
  });
 }
-$('files').addEventListener('change', async e => {
- for (const f of Array.from(e.target.files || [])) {
-  const data = await shrink(f);
-  draftReps.push({type: /pdf/.test(f.type) ? 'Scan report' : 'Other', date:'', name:f.name, kind: /pdf/.test(f.type) ? 'pdf' : 'img', data, file:f});
+async function addFiles(input, list){
+ for (const f of Array.from(input.files || [])) {
+  const pdf = /pdf/.test(f.type);
+  list.push({type:'', date:'', name:f.name || ('photo-' + Date.now() + '.jpg'), kind: pdf ? 'pdf' : 'img', data: await shrink(f), file:f});
  }
- e.target.value = '';
- drawReps();
-});
+ try { input.value = ''; } catch(e) {}
+}
+['files','cam'].forEach(id => $(id).addEventListener('change', async e => { await addFiles(e.target, draftReps); drawReps(); }));
+/* One row per report: picture, type, date, remove. p = 'data-i' for a new case, 'data-mi' for reports sent later. */
+function repRow(r, i, where, p){
+ return '<div class="rep">' + repThumb(r, i, where) + '<div class="bd"><label class="hint" for="' + where + 't' + i + '">Type of report</label><select id="' + where + 't' + i + '" ' + p + '="' + i + '" data-f="type"><option value="">Choose the type</option>' + REPTYPES.map(t => '<option' + (t === r.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>' + (r.type === FILM ? '<p class="filmnote">' + esc(FILMNOTE) + '</p>' : '') + '<label class="hint" for="' + where + 'd' + i + '">Date of the report</label><input type="date" id="' + where + 'd' + i + '" ' + p + '="' + i + '" data-f="date" value="' + esc(r.date) + '" max="' + localDate(new Date()) + '"><button type="button" class="rm" ' + (p === 'data-i' ? 'data-rm' : 'data-mrm') + '="' + i + '">Remove</button></div></div>';
+}
 function repThumb(r, i, where){
  if (r.data && r.kind === 'img') return '<img class="th" src="' + r.data + '" alt="' + esc(r.type) + '" data-view="' + where + ':' + i + '">';
  return '<span class="th" data-view="' + where + ':' + i + '">' + (r.kind === 'pdf' ? 'PDF' : r.path ? 'Photo' : 'No file') + '</span>';
 }
 function drawReps(){
- $('repList').innerHTML = draftReps.map((r, i) => '<div class="rep">' + repThumb(r, i, 'draft') + '<div class="bd"><select data-i="' + i + '" data-f="type">' + REPTYPES.map(t => '<option' + (t === r.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select><label class="hint" for="rd' + i + '">Date of the report</label><input type="date" id="rd' + i + '" data-i="' + i + '" data-f="date" value="' + esc(r.date) + '" max="' + localDate(new Date()) + '"><button type="button" class="rm" data-rm="' + i + '">Remove</button></div></div>').join('');
+ $('repList').innerHTML = draftReps.map((r, i) => repRow(r, i, 'draft', 'data-i')).join('');
 }
 $('repList').addEventListener('input', e => { const i = e.target.dataset.i, f = e.target.dataset.f; if (i !== undefined && f) draftReps[i][f] = e.target.value; });
+$('repList').addEventListener('change', e => { if (e.target.dataset.i !== undefined && e.target.dataset.f === 'type') drawReps(); });
 $('repList').addEventListener('click', e => { const i = e.target.dataset.rm; if (i !== undefined) { draftReps.splice(+i, 1); drawReps(); } });
 
 function readForm(){
@@ -629,6 +643,7 @@ function checkForm(f){
  if (!f.age) miss.push('age'); if (!f.sex) miss.push('sex');
  if (!f.meds) miss.push('current medicines (or write "none")');
  if (!f.plan) miss.push('what you plan to do');
+ if (draftReps.some(r => !r.type)) miss.push('the type of each report');
  const open = Object.keys(f.needs).filter(n => !f.needs[n]);
  if (open.length) miss.push('these, marked as sent or not available: ' + open.join('; '));
  return miss;
@@ -724,7 +739,7 @@ function drawReview(){
  }
  h += '<h3>Illnesses, medicines and allergies</h3><p>' + nl(c.ill || 'Not given') + '</p><p><b>Medicines:</b> ' + nl(c.meds) + '</p><p><b>Allergies:</b> ' + esc(c.allergy || 'Not given') + '</p>';
  if (c.k || c.spo2) h += '<p>' + (c.k ? '<b>Potassium:</b> ' + esc(c.k) + ' mmol/L ' : '') + (c.spo2 ? '<b>SpO2:</b> ' + esc(c.spo2) + '%' : '') + '</p>';
- h += '<h3>Reports (' + (c.reps || []).length + ')</h3>' + ((c.reps || []).map((r, i) => '<div class="rep">' + repThumb(r, i, 'case') + '<div class="bd"><b>' + esc(r.type) + '</b><br><span class="hint">' + esc(r.date || 'No date') + ' · ' + esc(r.name) + '</span></div></div>').join('') || '<p class="hint">No reports attached.</p>');
+ h += '<h3>Reports (' + (c.reps || []).length + ')</h3>' + ((c.reps || []).map((r, i) => '<div class="rep">' + repThumb(r, i, 'case') + '<div class="bd"><b>' + esc(r.type || 'Type not given') + '</b>' + (r.type === FILM ? '<p class="filmnote">' + esc(FILMNOTE) + '</p>' : '<br>') + '<span class="hint">' + esc(r.date || 'No date') + ' · ' + esc(r.name) + '</span></div></div>').join('') || '<p class="hint">No reports attached.</p>');
 
  if (c.followup && !c.followupAnswer) {
   h += '<div class="card" style="border-color:var(--blue)"><h2>Follow-up question</h2><p>' + nl(c.followup) + '</p><label class="q" for="fuAns">Your answer</label><textarea id="fuAns"></textarea><button type="button" class="btn primary" id="fuSend">Send the answer</button></div>';
@@ -796,7 +811,7 @@ function drawOpinion(){
  if (!c) { $('opBody').innerHTML = '<p>Choose a case.</p><a class="btn ghost" href="#mine">My cases</a>'; return; }
  if (c.status !== 'signed') {
   $('opBody').innerHTML = '<p style="margin-top:14px">' + badge(c) + stBadge(c) + '</p><h1>Case ' + esc(c.id) + '</h1><div class="qbox">' + esc(c.question) + '</div>' +
-   (c.status === 'more' ? '<div class="pt amber"><span class="lb">The specialist needs more: </span>' + esc(c.moreNeeded) + '<br><span class="hint">' + esc(c.moreBy) + '. Send it and the case goes back to the inbox.</span></div><label class="q" for="moreReply">Your reply, or a note on what you added</label><textarea id="moreReply"></textarea><label class="btn ghost" for="moreFiles">Add reports</label><input type="file" id="moreFiles" accept="image/*,application/pdf" multiple hidden><p class="hint" id="moreAdded"></p><button type="button" class="btn primary" id="moreSend">Send back to the specialist</button>'
+   (c.status === 'more' ? '<div class="pt amber"><span class="lb">The specialist needs more: </span>' + esc(c.moreNeeded) + '<br><span class="hint">' + esc(c.moreBy) + '. Send it and the case goes back to the inbox.</span></div><label class="q" for="moreReply">Your reply, or a note on what you added</label><textarea id="moreReply"></textarea><div class="pick"><label class="btn ghost" for="moreCam">Take photo</label><label class="btn ghost" for="moreFiles">From gallery or PDF</label></div><input type="file" id="moreCam" accept="image/*" capture="environment" hidden><input type="file" id="moreFiles" accept="image/*,application/pdf" multiple hidden><div id="moreList">' + moreReps.map((r, i) => repRow(r, i, 'more', 'data-mi')).join('') + '</div><p class="err" id="moreErr" hidden></p><button type="button" class="btn primary" id="moreSend">Send back to the specialist</button>'
     : '<p>Waiting for the specialist. ' + esc(urg(c.urgency).target) + '</p>') +
    (c.history ? '<p class="hint">' + c.history.map(esc).join('<br>') + '</p>' : '') + '<a class="btn ghost" href="#mine">Back to my cases</a>';
   return;
@@ -820,23 +835,26 @@ function drawOpinion(){
  $('opBody').innerHTML = h;
 }
 let moreReps = [];
+function drawMore(){ const el = $('moreList'); if (el) el.innerHTML = moreReps.map((r, i) => repRow(r, i, 'more', 'data-mi')).join(''); }
 $('opBody').addEventListener('change', async e => {
  const c = findCase(cur); if (!c) return;
  if (e.target.name === 'fb') { c.feedback = e.target.value; save(); if (MODE === 'server') sb.rpc('set_feedback', {cid:c.id, fb:c.feedback}).then(r => { if (r.error) toast(errText(r.error)); }); }
- if (e.target.id === 'moreFiles') { for (const f of Array.from(e.target.files || [])) { moreReps.push({type:'Other', date:'', name:f.name, kind: /pdf/.test(f.type) ? 'pdf' : 'img', data: await shrink(f), file:f}); } $('moreAdded').textContent = moreReps.length + ' report(s) added. Set type and date later in the finished app.'; }
+ if (e.target.id === 'moreFiles' || e.target.id === 'moreCam') { await addFiles(e.target, moreReps); drawMore(); }
+ if (e.target.dataset.mi !== undefined && e.target.dataset.f) { moreReps[+e.target.dataset.mi][e.target.dataset.f] = e.target.value; if (e.target.dataset.f === 'type') drawMore(); }
 });
 $('opBody').addEventListener('click', e => {
  const c = findCase(cur); if (!c) return;
  if (e.target.id === 'copyOp') { const t = opinionText(c); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $('copied').hidden = false; }, () => { $('copied').textContent = 'Copy is blocked here. Use Share on WhatsApp.'; $('copied').hidden = false; }); }
  if (e.target.id === 'fuAsk') { const t = $('fuQ').value.trim(); if (!t) return; if (MODE === 'server') { act(() => sb.rpc('ask_followup', {cid:c.id, q:t}), 'opinion'); return; } c.followup = t; save(); drawOpinion(); counts(); }
- if (e.target.id === 'moreSend') { const t = $('moreReply').value.trim(); if (!t && !moreReps.length) return; if (MODE === 'server') { srvReplyMore(c, t); return; } c.reps = (c.reps || []).concat(moreReps); moreReps = []; c.history = (c.history || []).concat('Requesting doctor added: ' + (t || 'reports') + ' (' + stamp(Date.now()) + ')'); c.status = 'waiting'; c.opened = {}; save(); drawOpinion(); counts(); }
+ if (e.target.dataset.mrm !== undefined) { moreReps.splice(+e.target.dataset.mrm, 1); drawMore(); return; }
+ if (e.target.id === 'moreSend') { const t = $('moreReply').value.trim(); if (!t && !moreReps.length) return; if (moreReps.some(r => !r.type)) { $('moreErr').textContent = 'Choose the type of each report.'; $('moreErr').hidden = false; return; } if (MODE === 'server') { srvReplyMore(c, t); return; } c.reps = (c.reps || []).concat(moreReps); moreReps = []; c.history = (c.history || []).concat('Requesting doctor added: ' + (t || 'reports') + ' (' + stamp(Date.now()) + ')'); c.status = 'waiting'; c.opened = {}; save(); drawOpinion(); counts(); }
 });
 
 /* ---------- Report viewer ---------- */
 document.addEventListener('click', e => {
  const v = e.target.closest('[data-view]'); if (!v) return;
  const [where, i] = v.dataset.view.split(':');
- const fc = findCase(cur); const r = where === 'draft' ? draftReps[+i] : ((fc && fc.reps) || [])[+i];
+ const fc = findCase(cur); const r = where === 'draft' ? draftReps[+i] : where === 'more' ? moreReps[+i] : ((fc && fc.reps) || [])[+i];
  if (!r) return;
  let inner = '';
  if (MODE === 'server' && r.path && !r.data) { openStored(r); return; }
