@@ -157,6 +157,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
   </ol>
   <p class="hint">In this preview the AI is not connected yet. The two sample cases show what its page will look like; they were written by hand.</p>
  </div>
+ <a class="btn ghost" href="#howto">How to use</a>
  <a class="btn ghost" href="#about">What this is, and what it is not</a>
 </section>
 
@@ -308,6 +309,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <p class="err" id="liErr" hidden></p>
  <button type="button" class="btn primary" id="liBtn">Sign in</button>
  <p class="hint">Forgot the password? Ask the admin to set a new one.</p>
+ <a class="btn ghost" href="#howto">How to use</a>
 </section>
 
 <!-- FIRST-TIME SETUP (server, only while no admin exists) -->
@@ -346,6 +348,21 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <div id="docList"></div>
 </section>
 
+<!-- HOW TO USE -->
+<section class="screen" id="howto">
+ <h1>How to use</h1>
+ <ol>
+  <li><b>Sign in</b> with the email and password the admin gave you. There is no self sign-up.</li>
+  <li>Tap <b>Ask a specialist</b>. Answer the danger-sign question first, then choose the specialty and write one clear question.</li>
+  <li>Fill in age, sex, current medicines and what you plan to do. Never write the patient's name.</li>
+  <li>Under <b>Reports</b>, tap <b>Take photo</b>, or <b>From gallery or PDF</b>. Hold the phone flat over the report in good light, and cover the patient's name.</li>
+  <li>Choose the <b>type</b> of each report, then tap <b>Send to the specialist</b>. The case gets a number.</li>
+  <li>Open <b>My cases</b> to see the signed opinion when it comes back. Specialists see waiting cases in the <b>Specialist inbox</b>.</li>
+ </ol>
+ <p class="hint">If the camera opens but no photo appears, take the photo with the phone's own camera app, then add it with From gallery or PDF.</p>
+ <a class="btn ghost" href="#home">Back</a>
+</section>
+
 <!-- ABOUT -->
 <section class="screen" id="about">
  <h1>What this is</h1>
@@ -377,7 +394,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 
 <footer class="wrap">
  <p>Doctor, your Assistant, from Cell Health, Bengaluru. No ads. Opinions are colleague to colleague.</p>
- <p><a href="#about">About</a> · <a href="#fees">Referral fees</a> · <a href="#me">My details</a></p>
+ <p><a href="#howto">How to use</a> · <a href="#about">About</a> · <a href="#fees">Referral fees</a> · <a href="#me">My details</a></p>
 </footer>
 
 <script>
@@ -953,8 +970,8 @@ $('meSave').addEventListener('click', () => { if (MODE === 'server') { srvSaveMe
 $('wipe').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch(e){} S = {me:{}, cases:samples(), lang:S.lang, mine:[]}; save(); drawMe(); $('wipeOk').hidden = false; });
 
 /* ---------- Router ---------- */
-const SCREENS = ['home','ask','urgent','sent','mine','inbox','review','opinion','me','fees','about','login','setup','doctors'];
-const OPEN_SCREENS = ['login','setup','about','fees'];
+const SCREENS = ['howto','home','ask','urgent','sent','mine','inbox','review','opinion','me','fees','about','login','setup','doctors'];
+const OPEN_SCREENS = ['login','setup','about','fees','howto'];
 function show(){
  let h = location.hash.replace('#','');
  if (!SCREENS.includes(h)) h = 'home';
