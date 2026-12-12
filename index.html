@@ -89,7 +89,7 @@ textarea{min-height:80px;resize:vertical}
 .rep{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--line);border-radius:12px;padding:8px;margin:8px 0}
 .rep .th{flex:none;width:64px;height:80px;border-radius:8px;object-fit:cover;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--soft);font-size:.8rem;cursor:pointer}
 .rep .bd{flex:1}
-.pick{display:flex;gap:8px;flex-wrap:wrap}.pick .btn{flex:1 1 140px}
+.fpick{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}.pick{display:flex;gap:8px;flex-wrap:wrap}.pick .btn{flex:1 1 140px}
 .filmnote{color:var(--amber,#9a5b00);font-weight:700;font-size:.9rem;margin:2px 0 6px}
 .rep select,.rep input{min-height:44px;margin:2px 0 6px}
 .rm{background:none;border:0;color:var(--red);font:inherit;font-weight:700;text-decoration:underline;padding:4px 0;cursor:pointer}
@@ -205,8 +205,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
   <label class="btn ghost" for="cam">Take photo</label>
   <label class="btn ghost" for="files">From gallery or PDF</label>
  </div>
- <input type="file" id="cam" accept="image/*" capture="environment" hidden>
- <input type="file" id="files" accept="image/*,application/pdf" multiple hidden>
+ <p class="err" id="camLost" hidden>The phone closed this page while the camera was open, so the photo was lost. Your typed details are back. Please take the photo with the phone's own camera app, then add it with "From gallery or PDF".</p>
+ <input type="file" id="cam" accept="image/*" capture="environment" class="fpick">
+ <input type="file" id="files" accept="image/*,application/pdf" multiple class="fpick">
  <p class="hint">Choose the type of each report after adding it. Hold the phone flat over the report, in good light, so every number can be read.</p>
  <div id="repList"></div>
 
@@ -601,11 +602,52 @@ function shrink(file){
  });
 }
 async function addFiles(input, list){
- for (const f of Array.from(input.files || [])) {
-  const pdf = /pdf/.test(f.type);
-  list.push({type:'', date:'', name:f.name || ('photo-' + Date.now() + '.jpg'), kind: pdf ? 'pdf' : 'img', data: await shrink(f), file:f});
+ try { sessionStorage.removeItem('dya-cam'); } catch(e) {}
+ if ($('camLost')) $('camLost').hidden = true;
+ const fs = Array.from(input.files || []);
+ if (!fs.length) { toast('No photo or file came back from the phone. Please try again.'); return; }
+ toast('Adding ' + (fs.length > 1 ? fs.length + ' reports' : 'the report') + '…');
+ let ok = 0;
+ for (const f of fs) {
+  try {
+   const pdf = /pdf/.test(f.type);
+   list.push({type:'', date:'', name:f.name || ('photo-' + Date.now() + '.jpg'), kind: pdf ? 'pdf' : 'img', data: await shrink(f), file:f});
+   ok++;
+  } catch(e) {}
  }
  try { input.value = ''; } catch(e) {}
+ toast(ok ? (ok > 1 ? ok + ' reports added.' : 'Report added.') + ' Choose the type of each one below.' : 'This file could not be read. Please try again, or pick it from the gallery.');
+}
+/* Report picker: open the phone's camera or gallery ourselves, and remember the typed form,
+   because a low-memory phone can close this page while its camera is open. */
+const ASK_KEEP = 'dya-askdraft';
+function keepAsk(){
+ const d = {v:{}, r:[]};
+ document.querySelectorAll('#ask input[id]:not([type=file]):not([type=radio]):not([type=checkbox]), #ask textarea[id], #ask select[id]').forEach(el => { d.v[el.id] = el.value; });
+ document.querySelectorAll('#ask input[type=radio]:checked, #ask input[type=checkbox]:checked').forEach(el => d.r.push([el.name, el.value]));
+ try { sessionStorage.setItem(ASK_KEEP, JSON.stringify(d)); } catch(e) {}
+}
+function restoreAsk(){
+ let d = null; try { d = JSON.parse(sessionStorage.getItem(ASK_KEEP) || 'null'); } catch(e) {}
+ if (!d) return;
+ Object.keys(d.v || {}).forEach(id => { const el = $(id); if (el && !el.value) el.value = d.v[id]; });
+ (d.r || []).forEach(([n, v]) => { document.querySelectorAll('#ask input[name="' + n + '"]').forEach(el => { if (el.value === v) { el.checked = true; el.dispatchEvent(new Event('change', {bubbles:true})); } }); });
+}
+document.addEventListener('click', e => {
+ const lb = e.target.closest('label[for]'); if (!lb) return;
+ const inp = $(lb.htmlFor); if (!inp || inp.type !== 'file') return;
+ e.preventDefault();
+ if (inp.hasAttribute('capture')) { try { sessionStorage.setItem('dya-cam', String(Date.now())); } catch(x) {} }
+ if (inp.closest('#ask')) keepAsk();
+ inp.click();
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => { try { sessionStorage.removeItem('dya-cam'); } catch(e) {} }, 4000); });
+function camLostCheck(){
+ let t = 0; try { t = +sessionStorage.getItem('dya-cam') || 0; sessionStorage.removeItem('dya-cam'); } catch(e) {}
+ if (!t || Date.now() - t > 15 * 60000) return;
+ restoreAsk();
+ if (location.hash.replace('#','') === 'ask') $('camLost').hidden = false;
+ else toast('The phone closed this page while the camera was open, so the photo was lost. Please take it with the phone\'s camera app, then pick it from the gallery.');
 }
 ['files','cam'].forEach(id => $(id).addEventListener('change', async e => { await addFiles(e.target, draftReps); drawReps(); }));
 /* One row per report: picture, type, date, remove. p = 'data-i' for a new case, 'data-mi' for reports sent later. */
@@ -845,7 +887,7 @@ function drawOpinion(){
  if (!c) { $('opBody').innerHTML = '<p>Choose a case.</p><a class="btn ghost" href="#mine">My cases</a>'; return; }
  if (c.status !== 'signed') {
   $('opBody').innerHTML = '<p style="margin-top:14px">' + badge(c) + stBadge(c) + '</p><h1>Case ' + esc(c.id) + '</h1><div class="qbox">' + esc(c.question) + '</div>' +
-   (c.status === 'more' ? '<div class="pt amber"><span class="lb">The specialist needs more: </span>' + esc(c.moreNeeded) + '<br><span class="hint">' + esc(c.moreBy) + '. Send it and the case goes back to the inbox.</span></div><label class="q" for="moreReply">Your reply, or a note on what you added</label><textarea id="moreReply"></textarea><div class="pick"><label class="btn ghost" for="moreCam">Take photo</label><label class="btn ghost" for="moreFiles">From gallery or PDF</label></div><input type="file" id="moreCam" accept="image/*" capture="environment" hidden><input type="file" id="moreFiles" accept="image/*,application/pdf" multiple hidden><div id="moreList">' + moreReps.map((r, i) => repRow(r, i, 'more', 'data-mi')).join('') + '</div><p class="err" id="moreErr" hidden></p><button type="button" class="btn primary" id="moreSend">Send back to the specialist</button>'
+   (c.status === 'more' ? '<div class="pt amber"><span class="lb">The specialist needs more: </span>' + esc(c.moreNeeded) + '<br><span class="hint">' + esc(c.moreBy) + '. Send it and the case goes back to the inbox.</span></div><label class="q" for="moreReply">Your reply, or a note on what you added</label><textarea id="moreReply"></textarea><div class="pick"><label class="btn ghost" for="moreCam">Take photo</label><label class="btn ghost" for="moreFiles">From gallery or PDF</label></div><input type="file" id="moreCam" accept="image/*" capture="environment" class="fpick"><input type="file" id="moreFiles" accept="image/*,application/pdf" multiple class="fpick"><div id="moreList">' + moreReps.map((r, i) => repRow(r, i, 'more', 'data-mi')).join('') + '</div><p class="err" id="moreErr" hidden></p><button type="button" class="btn primary" id="moreSend">Send back to the specialist</button>'
     : '<p>Waiting for the specialist. ' + esc(urg(c.urgency).target) + '</p>') +
    (c.history ? '<p class="hint">' + c.history.map(esc).join('<br>') + '</p>' : '') + '<a class="btn ghost" href="#mine">Back to my cases</a>';
   return;
@@ -1266,6 +1308,7 @@ async function boot(){
  booted = true;
  if (MODE === 'server') { try { const s = await sb.auth.getSession(); if (s.data && s.data.session) await afterLogin(); } catch(e){} }
  show();
+ camLostCheck();
 }
 boot();
 window.DYA = {S: () => S, autoPoints, vague, checkForm, LIMITS, mode: () => MODE, me: () => ME, ready: () => booted};
