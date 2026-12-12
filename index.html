@@ -360,7 +360,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
   <li>Open <b>My cases</b> to see the signed opinion when it comes back. Specialists see waiting cases in the <b>Specialist inbox</b>.</li>
  </ol>
  <p class="hint">If the camera opens but no photo appears, take the photo with the phone's own camera app, then add it with From gallery or PDF.</p>
- <a class="btn ghost" href="#home">Back</a>
+ <button type="button" class="btn primary" id="howOk">Okay, start</button>
 </section>
 
 <!-- ABOUT -->
@@ -995,6 +995,9 @@ function show(){
  window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', show);
+/* How to use opens by itself only on this phone's first visit. */
+function howSeen(){ try { return !!localStorage.getItem('dya-howto'); } catch(e) { return true; } }
+$('howOk').addEventListener('click', () => { try { localStorage.setItem('dya-howto', '1'); } catch(e) {} go('home'); });
 
 /* ---------- Evidence: cited sources on each opinion (works in both modes) ---------- */
 const EVD = {};   // case id -> the sources the specialist is collecting, until signing
@@ -1324,7 +1327,7 @@ async function boot(){
  applyMode();
  booted = true;
  if (MODE === 'server') { try { const s = await sb.auth.getSession(); if (s.data && s.data.session) await afterLogin(); } catch(e){} }
- show();
+ if (!howSeen() && ['', 'home', 'login', 'setup'].includes(location.hash.replace('#',''))) location.hash = 'howto'; else show();
  camLostCheck();
 }
 boot();
