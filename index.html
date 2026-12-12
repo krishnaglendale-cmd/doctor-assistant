@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Doctor, your Assistant</title>
 <meta name="theme-color" content="#123f5a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 /* VOICE: clinical, calm, colleague to colleague. Plain words, no hype.
    IDEA: a hospital referral slip that comes back signed: question at the top, answer first, stamp at the bottom.
@@ -1269,5 +1272,6 @@ window.DYA = {S: () => S, autoPoints, vague, checkForm, LIMITS, mode: () => MODE
 
 }
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
 </body>
 </html>

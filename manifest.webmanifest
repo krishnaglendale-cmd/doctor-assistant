@@ -1,0 +1,17 @@
+{
+  "name": "Doctor, your Assistant",
+  "short_name": "Dr Assistant",
+  "description": "Cross-specialty opinions between doctors.",
+  "id": "/doctor-assistant/",
+  "start_url": "/doctor-assistant/",
+  "scope": "/doctor-assistant/",
+  "display": "standalone",
+  "background_color": "#123f5a",
+  "theme_color": "#123f5a",
+  "lang": "en",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
