@@ -126,7 +126,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <div class="wrap">
   <p class="brand"><a href="#home" id="brandName">Doctor, your Assistant</a></p>
   <p class="motto">Fast and efficient · Clinical accuracy · Patient-centric design</p>
-  <p class="tag">from Cell Health · AI groundwork. Specialist signed.</p>
+  <p class="tag">Powered by Cell Health · AI groundwork. Specialist signed.</p>
   <div class="tools">
    <button type="button" id="langBtn" aria-expanded="false">Language</button>
    <button type="button" id="meBtn">My details</button>
@@ -369,6 +369,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 <section class="screen" id="about">
  <h1>What this is</h1>
  <p>A fast way for one doctor to get another specialty's view on a case, without a phone chase or a referral letter. The AI does the groundwork. A named specialist checks, corrects and signs. Nothing goes out as an opinion without a signature.</p>
+ <p>Doctor, your Assistant is powered by Cell Health Medical Centre, Bengaluru: <a href="https://cellhealthmedicalcentre.com" target="_blank" rel="noopener">cellhealthmedicalcentre.com</a></p>
  <div class="card">
   <h2>What it is not</h2>
   <ul>
@@ -395,7 +396,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 </main>
 
 <footer class="wrap">
- <p>Doctor, your Assistant, from Cell Health, Bengaluru. No ads. Opinions are colleague to colleague.</p>
+ <p>Doctor, your Assistant, Bengaluru. No ads. Opinions are colleague to colleague.</p>
  <p><a href="#howto">How to use</a> · <a href="#about">About</a> · <a href="#fees">Referral fees</a> · <a href="#me">My details</a></p>
 </footer>
 
@@ -574,7 +575,7 @@ function drawLangs(){
 }
 function drawWelcome(){
  const l = LANGS.find(x => x.k === S.lang) || LANGS[0];
- $('welcome').innerHTML = '<p class="nm" lang="' + l.k + '">' + esc(l.name) + '</p><p class="fr">from Cell Health</p><p lang="' + l.k + '">' + esc(l.line) + '</p>' +
+ $('welcome').innerHTML = '<p class="nm" lang="' + l.k + '">' + esc(l.name) + '</p><p lang="' + l.k + '">' + esc(l.line) + '</p>' +
   (l.reviewed ? '' : '<p><span class="draftnote">Draft: needs a native speaker\'s check</span></p>') +
   (l.k === 'en' ? '' : '<p class="hint">The rest of the app, and every opinion, stays in English so that doses and lab values are never translated.</p>');
  document.documentElement.lang = 'en';
