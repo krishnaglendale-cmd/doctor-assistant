@@ -538,6 +538,7 @@ const SB_KEY = 'sb_publishable_smBAjsg7ruYP1CHaBMfjRA_oLH9M6VU';
 const SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
 const SKEY = 'dya-srv-v1';
 const EMD_FN = 'evidence-view'; // EvidenceMD view (27 Dec 2026)
+const GW_FN = 'draft-groundwork', PUBMED_FN = 'pubmed-search'; // Cochrane added 27 Dec 2026
 let MODE = 'local', sb = null, ME = null, SETUP = false, SEEN = [], booted = false;
 let S = {me:{}, cases:[], lang:'en', mine:[]};
 let canStore = true;
@@ -872,7 +873,7 @@ function gwPoll(id){
 }
 async function gwStart(c, again){
  const b = $('gwBtn'); if (b) { b.disabled = true; b.textContent = 'Starting…'; }
- let r; try { r = await sb.functions.invoke('draft-groundwork', {body:{cid:c.id, again}}); } catch(e){ r = {error:e}; }
+ let r; try { r = await sb.functions.invoke(GW_FN, {body:{cid:c.id, again}}); } catch(e){ r = {error:e}; }
  if (r.error) { let m = ''; try { m = (await r.error.context.json()).error; } catch(e){} toast(m || errText(r.error)); }
  await pull(); const y = scrollY; keepTyped(() => drawReview()); scrollTo(0, y);
 }
@@ -1027,7 +1028,7 @@ $('howOk').addEventListener('click', () => { try { localStorage.setItem('dya-how
 const EVD = {};   // case id -> the sources the specialist is collecting, until signing
 let EVR = [];     // last PubMed results
 let EVQ = '';
-const EVKINDS = ['Guideline','Review','Trial','PubMed','Radiopaedia','Textbook','Other'];
+const EVKINDS = ['Guideline','Review','Cochrane','Trial','PubMed','Radiopaedia','Textbook','Other'];
 function evFor(c){
  if (!EVD[c.id]) EVD[c.id] = (c.evidence && c.evidence.length) ? c.evidence.map(x => Object.assign({}, x)) : ((c.gw && c.gw.refs) || []).map(refObj);
  return EVD[c.id];
@@ -1041,7 +1042,7 @@ function evBoxHtml(c){
  const list = evFor(c);
  let h = list.length ? '<ol class="ev">' + list.map((x, i) => '<li>' + evItem(x) + ' <button type="button" class="linkbtn" data-evrm="' + i + '">Remove</button></li>').join('') + '</ol>' : '<p class="hint">No sources added yet.</p>';
  h += '<label class="q" for="evQ">Look for a source</label><input type="text" id="evQ" value="' + esc(EVQ) + '" placeholder="For example: clopidogrel spinal anaesthesia">' +
-  '<div class="evr srv"><button type="button" id="evPub">Search PubMed here</button><button type="button" id="evGuide">Guidelines and reviews only</button></div>' +
+  '<div class="evr srv"><button type="button" id="evPub">Search PubMed here</button><button type="button" id="evGuide">Guidelines and reviews only</button><button type="button" id="evCoch">Cochrane reviews only</button></div>' +
   '<p class="hint">Open a search in a new tab: <a id="evPubLink" target="_blank" rel="noopener" href="' + evHref('pub') + '">PubMed</a> · <a id="evRadLink" target="_blank" rel="noopener" href="' + evHref('rad') + '">Radiopaedia</a> · <a id="evWebLink" target="_blank" rel="noopener" href="' + evHref('web') + '">Web search</a>. Then add what you used below.</p>' +
   '<div id="evRes"></div>' +
   '<details><summary><b>Add a source by hand</b></summary><label class="q" for="evT">Title, first author, journal and year</label><input type="text" id="evT">' +
@@ -1065,7 +1066,7 @@ function evClick(e, c){
   const r = EVR[+t.dataset.evpick]; if (!r) return true;
   const list = evFor(c);
   if (list.length >= 20) { toast('Twenty sources is the limit.'); return true; }
-  if (!list.some(x => x.url === r.url)) list.push({title: r.title + (r.authors ? ' ' + r.authors + '.' : '') + (r.journal ? ' ' + r.journal : '') + (r.year ? ' ' + r.year : '') + '. PMID ' + r.pmid + '.', url:r.url, src:'PubMed'});
+  if (!list.some(x => x.url === r.url)) list.push({title: r.title + (r.authors ? ' ' + r.authors + '.' : '') + (r.journal ? ' ' + r.journal : '') + (r.year ? ' ' + r.year : '') + '. PMID ' + r.pmid + '.', url:r.url, src:r.src === 'Cochrane' ? 'Cochrane' : 'PubMed'});
   evRedraw(c); return true;
  }
  if (t.id === 'evAdd') {
@@ -1075,7 +1076,7 @@ function evClick(e, c){
   if (evFor(c).length >= 20) { err.textContent = 'Twenty sources is the limit.'; err.hidden = false; return true; }
   evFor(c).push({title: title.slice(0, 400), url, src:$('evS').value}); evRedraw(c); return true;
  }
- if (t.id === 'evPub' || t.id === 'evGuide') { evSearch(t.id === 'evGuide' ? 'guideline' : 'any'); return true; }
+ if (t.id === 'evPub' || t.id === 'evGuide' || t.id === 'evCoch') { evSearch(t.id === 'evGuide' ? 'guideline' : t.id === 'evCoch' ? 'cochrane' : 'any'); return true; }
  return false;
 }
 async function evSearch(kind){
@@ -1083,11 +1084,13 @@ async function evSearch(kind){
  const box = $('evRes');
  if (EVQ.length < 3) { box.innerHTML = '<p class="err">Type a few words to search.</p>'; return; }
  if (MODE !== 'server') { box.innerHTML = '<p class="hint">Searching inside the app needs the shared server. Use the links above.</p>'; return; }
- box.innerHTML = '<p class="hint">Searching PubMed…</p>';
- let r; try { r = await sb.functions.invoke('pubmed-search', {body:{q:EVQ, kind}}); } catch(e){ r = {error:e}; }
+ const coch = kind === 'cochrane';
+ box.innerHTML = '<p class="hint">' + (coch ? 'Searching Cochrane reviews (through PubMed)…' : 'Searching PubMed…') + '</p>';
+ let r; try { r = await sb.functions.invoke(PUBMED_FN, {body:{q:EVQ, kind}}); } catch(e){ r = {error:e}; }
  if (r.error || !r.data || r.data.error) { box.innerHTML = '<p class="err">' + esc(r.data && r.data.error ? r.data.error : errText(r.error)) + '</p>'; return; }
  EVR = r.data.results || [];
- box.innerHTML = EVR.length ? '<p class="hint">' + EVR.length + ' results from PubMed. Open one to check it before you add it.</p>' + EVR.map((x, i) => '<div class="evr"><a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a><br><span class="hint">' + esc([x.authors, x.journal, x.year].filter(Boolean).join(' · ')) + (x.types && x.types.length ? ' · ' + esc(x.types.slice(0, 2).join(', ')) : '') + '</span><br><button type="button" data-evpick="' + i + '">Add to evidence</button></div>').join('') : '<p class="hint">Nothing found. Try other words.</p>';
+ const more = x => x.src === 'Cochrane' ? '<br><span class="hint">The title opens the free summary on the Cochrane Library' + (safeUrl(x.pubmed) ? ' · <a href="' + esc(safeUrl(x.pubmed)) + '" target="_blank" rel="noopener">PubMed</a>' : '') + (safeUrl(x.free) ? ' · <a href="' + esc(safeUrl(x.free)) + '" target="_blank" rel="noopener">Free full text</a>' : '') + '</span>' : '';
+ box.innerHTML = EVR.length ? '<p class="hint">' + EVR.length + (coch ? ' Cochrane reviews (newest version of each). Open one to check it before you add it.' : ' results from PubMed. Open one to check it before you add it.') + '</p>' + EVR.map((x, i) => '<div class="evr"><a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a><br><span class="hint">' + esc([x.authors, x.journal, x.year].filter(Boolean).join(' · ')) + (x.types && x.types.length ? ' · ' + esc(x.types.slice(0, 2).join(', ')) : '') + '</span>' + more(x) + '<br><button type="button" data-evpick="' + i + '">Add to evidence</button></div>').join('') : '<p class="hint">' + (coch ? 'No Cochrane review found. Try fewer or broader words.' : 'Nothing found. Try other words.') + '</p>';
 }
 /* Keep what the specialist has typed when part of the review screen is redrawn. */
 function keepTyped(fn){
