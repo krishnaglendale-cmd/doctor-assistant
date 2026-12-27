@@ -314,7 +314,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <label class="q" for="liPw">Password</label><input type="password" id="liPw" autocomplete="current-password">
  <p class="err" id="liErr" hidden></p>
  <button type="button" class="btn primary" id="liBtn">Sign in</button>
- <p class="hint">Forgot the password? Ask the admin to set a new one.</p>
+ <button type="button" class="btn ghost" id="liForgot">Forgot password?</button>
+ <p class="ok" id="liForgotOk" hidden></p>
+ <p class="hint">Forgot password? emails you a link to set a new one. Or ask the admin to set a new one.</p>
  <a class="btn ghost" href="#howto">How to use</a>
 </section>
 
@@ -1253,6 +1255,21 @@ $('liBtn').addEventListener('click', async () => {
   $('liPw').value = ''; go('home');
  } finally { $('liBtn').disabled = false; }
 });
+// Forgot password (27 Dec 2026, Krish's yes): Supabase emails a link back to this page; the page signs the doctor in
+// and opens My details, where they set a new password. The same answer is shown whether or not the email has a login.
+$('liForgot').addEventListener('click', async () => {
+ const e = $('liErr'), ok = $('liForgotOk'), email = $('liEmail').value.trim();
+ e.hidden = true; ok.hidden = true;
+ if (!sb) { e.textContent = 'Could not reach the server. Check the internet and try again.'; e.hidden = false; return; }
+ if (!/^\S+@\S+\.\S+$/.test(email)) { e.textContent = 'Type your email above first, then tap Forgot password?'; e.hidden = false; return; }
+ $('liForgot').disabled = true;
+ try {
+  let r; try { r = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname}); } catch(x){ r = {error:x}; }
+  if (r.error && (r.error.status === 429 || /rate|too many|seconds/i.test(r.error.message || ''))) { e.textContent = 'Too many emails were sent just now. Please try again in an hour.'; e.hidden = false; return; }
+  if (r.error) { e.textContent = errText(r.error); e.hidden = false; return; }
+  ok.textContent = 'If this email has a login here, a link to set a new password is on its way. Check your inbox, and the spam folder too.'; ok.hidden = false;
+ } finally { $('liForgot').disabled = false; }
+});
 $('outBtn').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch(e){} ME = null; S.cases = []; S.mine = []; S.me = {}; drawHead(); go('login'); });
 $('docBtn').addEventListener('click', () => go('doctors'));
 $('refreshInbox').addEventListener('click', async () => { if (await pull()) { drawInbox(); counts(); } });
@@ -1344,6 +1361,7 @@ setInterval(() => {
 
 async function boot(){
  load(); drawLangs(); drawAskStatic(); drawReps();
+ const RECOVERY = /type=recovery/.test(location.hash); // came from a "set a new password" email (27 Dec 2026)
  try {
   if (!window.supabase) await withTimeout(loadScript(SB_JS), 8000);
   sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
@@ -1354,7 +1372,8 @@ async function boot(){
  applyMode();
  booted = true;
  if (MODE === 'server') { try { const s = await sb.auth.getSession(); if (s.data && s.data.session) await afterLogin(); } catch(e){} }
- if (!howSeen() && ['', 'home', 'login', 'setup'].includes(location.hash.replace('#',''))) location.hash = 'howto'; else show();
+ if (RECOVERY && ME) { location.hash = 'me'; setTimeout(() => { toast('You are signed in. Type your new password twice under Change my password, then tap Change password.'); const p = $('pw1'); if (p) p.focus(); }, 300); }
+ else if (!howSeen() && ['', 'home', 'login', 'setup'].includes(location.hash.replace('#',''))) location.hash = 'howto'; else show();
  camLostCheck();
 }
 boot();
