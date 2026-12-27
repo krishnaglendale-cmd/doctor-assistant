@@ -1,7 +1,7 @@
 // Offline helper: keeps a copy of the app's own files so it opens without signal.
 // Server calls (case data, reports) are never stored here.
-const CACHE = 'dya-v12';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './interop.js'];
+const CACHE = 'dya-v13';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './interop.js', './dicom-parser.min.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

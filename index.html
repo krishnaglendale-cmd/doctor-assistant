@@ -220,6 +220,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <p class="err" id="camLost" hidden>The phone closed this page while the camera was open, so the photo was lost. Your typed details are back. Please take the photo with the phone's own camera app, then add it with "From gallery or PDF".</p>
  <input type="file" id="cam" accept="image/*" capture="environment" class="fpick">
  <input type="file" id="files" accept="image/*,application/pdf" multiple class="fpick">
+ <label class="btn ghost" for="dcmFile">Scan file from PACS or CD (DICOM)</label>
+ <input type="file" id="dcmFile" accept=".dcm,.dicom,application/dicom,application/octet-stream" multiple class="fpick">
+ <p class="hint">Up to 6 DICOM files. The phone makes one picture from each (the middle picture of a series) and sends only that picture, never the DICOM file with the patient's details. For a full CT or MRI, choose the key pictures, and also send the radiologist's written report.</p>
+ <div id="dcmOut"></div>
  <p class="hint">Choose the type of each report after adding it. Hold the phone flat over the report, in good light, so every number can be read.</p>
  <div id="repList"></div>
 
@@ -464,7 +468,8 @@ const LIMITS = {kHigh:6.5, spo2Low:90}; // DRAFT thresholds, to be approved
 
 const FILM = 'Photo of a film (X-ray, CT or MRI)';
 const FILMNOTE = 'A photo of a film is hard to read. Please also send the signed report of the radiologist.';
-const REPTYPES = ['Blood tests','ECG tracing','Echo report','Echo images or video','Doppler','Angiogram','CT, MRI or ultrasound report','X-ray image', FILM,'Discharge summary','Prescription','Other'];
+const DCMTYPE = 'Scan image (from a DICOM file)';
+const REPTYPES = ['Blood tests','ECG tracing','Echo report','Echo images or video','Doppler','Angiogram','CT, MRI or ultrasound report','X-ray image', FILM,'Discharge summary','Prescription','Other', DCMTYPE];
 const OLD_DAYS = 183; // a report older than about 6 months is shown in amber
 
 /* What the signing specialist ticks (plan, sections 6 and 7). */
@@ -747,6 +752,38 @@ $('recOut').addEventListener('click', async e => {
  recRead = null;
  $('recOut').innerHTML = '<p class="ok">Filled from the ' + esc(r.kind) + ' record. Please check every box before you send.</p>';
  if (docs) { const files = []; r.docs.forEach(d => { try { files.push(recBlob(d)); } catch(x) {} }); if (files.length) { await addFiles({files}, draftReps); drawReps(); } }
+ try { keepAsk(); } catch(x) {}
+});
+
+let dcmBusy = false;
+function dcmPicture(res){ // one picture from dicomImage(): JPEG made here, at most 1400 px, no text or metadata inside
+ return new Promise((ok, bad) => {
+  const fin = src => { const m = 1400, r = Math.min(1, m / Math.max(src.width, src.height)); const cv = document.createElement('canvas'); cv.width = Math.round(src.width * r); cv.height = Math.round(src.height * r); cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.85)); };
+  if (res.jpeg) { const u = URL.createObjectURL(new Blob([res.jpeg], {type:'image/jpeg'})); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); try { fin(im); } catch(e) { bad(e); } }; im.onerror = () => { URL.revokeObjectURL(u); bad(new Error('jpeg')); }; im.src = u; return; }
+  try { const cv = document.createElement('canvas'); cv.width = res.width; cv.height = res.height; cv.getContext('2d').putImageData(new ImageData(res.rgba, res.width, res.height), 0, 0); fin(cv); } catch(e) { bad(e); }
+ });
+}
+$('dcmFile').addEventListener('change', async e => {
+ const fs = Array.from(e.target.files || []).slice(0, 6); try { e.target.value = ''; } catch(x) {}
+ const out = $('dcmOut'); if (!fs.length || dcmBusy) return;
+ if (!window.DYAInterop) { out.innerHTML = '<p class="err">The scan reader did not load. Please reload the page and try again.</p>'; return; }
+ dcmBusy = true; out.innerHTML = '<p class="hint">Reading the DICOM files on this phone…</p>';
+ const lines = [];
+ try {
+  if (!window.dicomParser) await loadScript('dicom-parser.min.js');
+  for (const f of fs) {
+   if (f.size > 60 * 1024 * 1024) { lines.push('<p class="err">One file is too big (more than 60 MB). Please choose single pictures.</p>'); continue; }
+   let bytes; try { bytes = new Uint8Array(await (f.arrayBuffer ? f.arrayBuffer() : new Response(f).arrayBuffer())); } catch(x) { lines.push('<p class="err">One file could not be read.</p>'); continue; }
+   const r = DYAInterop.dicomImage(bytes, window.dicomParser);
+   if (r.error) { lines.push('<p class="err">' + esc(r.error) + '</p>'); continue; }
+   let data = ''; try { data = await dcmPicture(r); } catch(x) { lines.push('<p class="err">The picture in ' + esc(r.meta.title) + ' could not be drawn on this phone.</p>'); continue; }
+   const today = localDate(new Date());
+   draftReps.push({type: DCMTYPE, date: r.meta.date && r.meta.date <= today ? r.meta.date : '', name: r.meta.title.replace(/[^A-Za-z0-9 ()-]/g, '').replace(/\s+/g, '-') + '.jpg', kind:'img', data});
+   lines.push('<p class="ok">Added: ' + esc(r.meta.title) + (r.meta.date ? ', ' + esc(r.meta.date) : '') + (r.meta.age ? ', ' + esc(r.meta.age) + ' years' : '') + (r.meta.sex ? ' ' + esc(r.meta.sex) : '') + '. Name and hospital details were left out.</p>' +
+    (r.meta.burned ? '<p class="err">This kind of picture often has the patient\'s name written on it. Please open it below and remove it if a name shows.</p>' : ''));
+  }
+ } catch(x) { lines.push('<p class="err">The scan reader could not start. Please check the internet once, then try again.</p>'); }
+ dcmBusy = false; drawReps(); out.innerHTML = lines.join('');
  try { keepAsk(); } catch(x) {}
 });
 

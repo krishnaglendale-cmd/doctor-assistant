@@ -233,6 +233,10 @@
     const n = cc(r.code) || 'Report';
     if (r.conclusion) R.notes.push(n + (r.effectiveDateTime ? ' (' + day(r.effectiveDateTime) + ')' : '') + ': ' + str(r.conclusion));
     (r.presentedForm || []).forEach(a => { if (a && a.data && /pdf|image\//i.test(str(a.contentType))) R.docs.push({name: n, contentType: str(a.contentType), data: str(a.data), date: str(r.effectiveDateTime || r.issued)}); });
+   } else if (r.resourceType === 'ImagingStudy') {
+    const mods = Array.from(new Set([].concat((r.modality || []).map(m => str(m.display || m.code)), (r.series || []).map(x => str(x.modality && (x.modality.display || x.modality.code)))).filter(Boolean))).join(', ');
+    const ns = r.numberOfSeries || (r.series || []).length, ni = r.numberOfInstances || (r.series || []).reduce((a, x) => a + (x.numberOfInstances || (x.instance || []).length || 0), 0);
+    R.notes.push('Imaging study' + (mods ? ' (' + mods + ')' : '') + (r.description ? ': ' + str(r.description) : '') + (ns ? ', ' + ns + ' series' : '') + (ni ? ', ' + ni + ' pictures' : '') + (r.started ? ', ' + day(r.started) : '') + '. The pictures stay in the hospital PACS; ask for the DICOM files or the key pictures.');
    } else if (r.resourceType === 'DocumentReference') {
     (r.content || []).forEach(c => { const a = c && c.attachment; if (a && a.data && /pdf|image\//i.test(str(a.contentType))) R.docs.push({name: cc(r.type) || str(a.title) || 'Document', contentType: str(a.contentType), data: str(a.data), date: str(r.date)}); });
    }
@@ -398,7 +402,77 @@
    entry:[['comp', comp], ['pat', patient], ['prac', prac], ['enc', enc], ['doc', doc]].map(([k, r]) => ({fullUrl:u(k), resource:r}))};
  }
 
- const API = {readRecord, readFhir, readHl7, opinionBundle, labLine, ageFrom, critical, CRIT, MAX_BYTES};
+ /* ---------- DICOM (scan files from a PACS, CD or scanner): one picture, made on the phone ----------
+    dicomImage(bytes, dicomParser) reads a DICOM file with the dicom-parser library (MIT, loaded only when needed)
+    and returns ONE picture (the middle frame) plus a few plain facts. The patient's name, ID, birth date,
+    the hospital and the doctors are never read. Only the picture made here is sent with the case, never the
+    original DICOM file. Pictures that may have words burned into them (ultrasound, screenshots) are flagged. */
+ const DCM_NATIVE = ['1.2.840.10008.1.2', '1.2.840.10008.1.2.1'];
+ const DCM_JPEG = ['1.2.840.10008.1.2.4.50'];
+ function isDicom(bytes){ return bytes && bytes.length > 132 && bytes[128] === 68 && bytes[129] === 73 && bytes[130] === 67 && bytes[131] === 77; }
+ function dicomImage(bytes, dp){
+  if (!isDicom(bytes)) return {error:'This is not a DICOM file.'};
+  let ds; try { ds = dp.parseDicom(bytes); } catch(e) { return {error:'This DICOM file could not be read (it may be damaged).'}; }
+  const S = t => { try { return str(ds.string(t)); } catch(e) { return ''; } };
+  const U16 = t => { try { return ds.uint16(t); } catch(e) { return undefined; } };
+  const F = (t, i) => { try { const v = ds.floatString(t, i || 0); return isFinite(v) ? v : undefined; } catch(e) { return undefined; } };
+  const ts = S('x00020010');
+  const rows = U16('x00280010'), cols = U16('x00280011'), bits = U16('x00280100'), spp = U16('x00280002') || 1, pr = U16('x00280103') || 0;
+  const photo = S('x00280004').toUpperCase(), planar = U16('x00280006') || 0;
+  const frames = Math.max(1, parseInt(S('x00280008'), 10) || 1), frame = Math.floor((frames - 1) / 2);
+  const modality = S('x00080060').toUpperCase();
+  const clean = x => x.replace(/[^A-Za-z0-9 ,.()\-\/]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const ageRaw = S('x00101010'); const am = /^(\d{3})([DWMY])$/.exec(ageRaw);
+  const meta = {modality, body: clean(S('x00180015')), study: clean(S('x00081030')), series: clean(S('x0008103e')),
+   date: (/^(\d{4})(\d{2})(\d{2})$/.exec(S('x00080020')) || []).slice(1).join('-'),
+   age: am ? (am[2] === 'Y' ? String(+am[1]) : '0') : '', sex: sexWord(S('x00100040')), rows, cols, frames, frame: frame + 1,
+   burned: S('x00280301').toUpperCase() === 'YES' || ['US','SC','OT','XC','ES','GM','SM','DOC'].includes(modality)};
+  meta.title = [modality || 'Scan', meta.body || meta.study || meta.series].filter(Boolean).join(' ') + (frames > 1 ? ' (picture ' + meta.frame + ' of ' + frames + ')' : '');
+  const el = ds.elements.x7fe00010;
+  if (!el) return {error:'This DICOM file has no picture in it (it may be a report or a list). Please send the written report as a photo or PDF.', meta};
+  if (!rows || !cols) return {error:'This DICOM file does not say its picture size, so it cannot be shown.', meta};
+  if (DCM_JPEG.includes(ts)) {
+   let jpeg;
+   try { jpeg = ds.elements.x7fe00010.basicOffsetTable && ds.elements.x7fe00010.basicOffsetTable.length ? dp.readEncapsulatedImageFrame(ds, el, frame) : (frames === 1 ? dp.readEncapsulatedPixelDataFromFragments(ds, el, 0, el.fragments.length) : dp.readEncapsulatedImageFrame(ds, el, frame, dp.createJPEGBasicOffsetTable(ds, el))); }
+   catch(e) { return {error:'The picture inside this DICOM file could not be read.', meta}; }
+   return {meta, jpeg};
+  }
+  if (!DCM_NATIVE.includes(ts)) return {error:'This DICOM file is stored in a compressed form this phone cannot open (' + (ts || 'unknown') + '). Please ask for an uncompressed DICOM, or a JPG of the image.', meta};
+  if (el.encapsulatedPixelData) return {error:'The picture inside this DICOM file could not be read.', meta};
+  if (!(bits === 8 || bits === 16)) return {error:'This DICOM picture uses ' + bits + '-bit values, which this phone cannot show. Please send a JPG of the image.', meta};
+  const bpp = bits / 8, n = rows * cols, frameBytes = n * spp * bpp;
+  const start = el.dataOffset + frame * frameBytes;
+  if (start + frameBytes > bytes.length) return {error:'This DICOM file is cut short, so the picture cannot be shown.', meta};
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const rgba = new Uint8ClampedArray(n * 4);
+  if (spp === 3) {
+   if (photo !== 'RGB' || bits !== 8) return {error:'This colour DICOM picture (' + photo + ') cannot be shown here. Please send a JPG of the image.', meta};
+   for (let i = 0; i < n; i++) {
+    const r = planar ? bytes[start + i] : bytes[start + i * 3], g = planar ? bytes[start + n + i] : bytes[start + i * 3 + 1], b = planar ? bytes[start + 2 * n + i] : bytes[start + i * 3 + 2];
+    rgba[i * 4] = r; rgba[i * 4 + 1] = g; rgba[i * 4 + 2] = b; rgba[i * 4 + 3] = 255;
+   }
+   return {meta, width: cols, height: rows, rgba};
+  }
+  if (spp !== 1 || !/^MONOCHROME[12]$/.test(photo)) return {error:'This DICOM picture (' + (photo || 'unknown type') + ') cannot be shown here. Please send a JPG of the image.', meta};
+  const slope = F('x00281053') || 1, icpt = F('x00281052') || 0;
+  const vals = new Float32Array(n);
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < n; i++) {
+   const o = start + i * bpp;
+   const raw = bpp === 1 ? (pr ? dv.getInt8(o) : dv.getUint8(o)) : (pr ? dv.getInt16(o, true) : dv.getUint16(o, true));
+   const v = raw * slope + icpt; vals[i] = v; if (v < lo) lo = v; if (v > hi) hi = v;
+  }
+  let c = F('x00281050'), w = F('x00281051');
+  if (!(w > 1)) { c = (lo + hi) / 2; w = Math.max(2, hi - lo); meta.window = 'auto'; } else meta.window = 'centre ' + c + ', width ' + w;
+  const inv = photo === 'MONOCHROME1';
+  for (let i = 0; i < n; i++) {
+   let y = ((vals[i] - (c - 0.5)) / (w - 1) + 0.5) * 255; y = y < 0 ? 0 : y > 255 ? 255 : y; if (inv) y = 255 - y;
+   rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = Math.round(y); rgba[i * 4 + 3] = 255;
+  }
+  return {meta, width: cols, height: rows, rgba};
+ }
+
+ const API = {readRecord, readFhir, readHl7, opinionBundle, labLine, ageFrom, critical, CRIT, isDicom, dicomImage, MAX_BYTES};
  if (typeof module !== 'undefined' && module.exports) module.exports = API;
  root.DYAInterop = API;
 })(typeof window !== 'undefined' ? window : globalThis);
