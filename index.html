@@ -218,6 +218,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <h3>Must have, for this type of question</h3>
  <div id="needList"><p class="hint">Choose the type of question above.</p></div>
 
+ <h3>Patient consent (needed before you send)</h3>
+ <p>To prepare the groundwork for the specialist, this app sends the case details and report files to an AI service, and the findings to EvidenceMD, a US company that looks up medical research. Both may process them outside India. Names, phone numbers and addresses are not sent on purpose, but a photo of a report may still show them.</p>
+ <div class="chips"><label><input type="checkbox" id="consent"> I have explained this to the patient, or their family, and they agree.</label></div>
  <p class="err" id="askErr" hidden></p>
  <button type="button" class="btn primary" id="sendBtn">Send to the specialist</button>
  <p class="hint loc">Preview: the case goes to the Specialist inbox on this same phone.</p><p class="hint srv">The case goes to the inbox of every signed-in doctor in that specialty.</p>
@@ -534,6 +537,7 @@ const SB_URL = 'https://echbukqqyotrojhixgze.supabase.co';
 const SB_KEY = 'sb_publishable_smBAjsg7ruYP1CHaBMfjRA_oLH9M6VU';
 const SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
 const SKEY = 'dya-srv-v1';
+const EMD_FN = 'evidence-view'; // EvidenceMD view (27 Dec 2026)
 let MODE = 'local', sb = null, ME = null, SETUP = false, SEEN = [], booted = false;
 let S = {me:{}, cases:[], lang:'en', mine:[]};
 let canStore = true;
@@ -712,6 +716,7 @@ function checkForm(f){
  if (draftReps.some(r => !r.type)) miss.push('the type of each report');
  const open = Object.keys(f.needs).filter(n => !f.needs[n]);
  if (open.length) miss.push('these, marked as sent or not available: ' + open.join('; '));
+ if (!($('consent') && $('consent').checked)) miss.push("the patient's consent (tick the box above Send)"); // DPDP, Krish 27 Dec 2026
  return miss;
 }
 function buildCase(f, forceUrgent){
@@ -802,6 +807,7 @@ function drawReview(){
   if ((g.abnormal || []).length) h += '<h3>Abnormal values and medicine clashes</h3><ul>' + g.abnormal.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
   if ((g.cannot || []).length) h += '<h3>What it could not read, or was not sent</h3><ul>' + g.cannot.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
   if ((g.refs || []).length) h += '<h3>' + (g.ai ? 'Sources to check (also added under Evidence)' : 'References used') + '</h3><ol class="ev">' + g.refs.map(t => '<li>' + evItem(refObj(t)) + '</li>').join('') + '</ol>';
+  if (g.emd) h += emdHtml(g.emd);
   if ((g.links || []).length) h += '<p class="hint">Searches to open: ' + g.links.map(x => '<a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a>').join(' · ') + '</p>';
  }
  if (MODE === 'server' && !c.sample && c.status !== 'signed' && c.requesterId !== (ME && ME.id)) h += gwCard(c);
@@ -840,7 +846,19 @@ function gwCard(c){
  if (!c.gw) h += '<p>Reads the reports and the notes, then drafts a summary, red and amber points, a draft answer and sources. Only you see it. You check it, change it and sign.</p>';
  if (left > 0) h += '<button type="button" class="btn ' + (c.gw ? 'ghost' : 'primary') + '" id="gwBtn" data-again="' + (c.gw ? 1 : 0) + '">' + (c.gw ? 'Prepare again' : (st && st.state === 'failed' ? 'Try again' : 'Prepare AI groundwork')) + '</button><p class="hint">' + (c.gw ? 'Your edits below stay. ' : '') + left + ' of 3 tries left for this case.</p>';
  else h += '<p class="hint">The 3 tries for this case are used up.</p>';
+ if (c.gw && !c.gw.emd && !(st && st.state === 'running')) h += '<h3>EvidenceMD view</h3><p>Asks EvidenceMD what current research and guidelines say about this question. It gets the age, sex, question, medicines and the findings above, never names, phone numbers, dates or the report photos. Only you see the answer.</p><button type="button" class="btn ghost" id="emdBtn">Add EvidenceMD view</button><p class="hint">Uses one EvidenceMD answer from the shared credit. It can take up to two minutes.</p>';
  return h + '</div>';
+}
+/* EvidenceMD view (27 Dec 2026): saved in the draft, so only the case's specialist and the admin see it. */
+function emdHtml(e){
+ const src = (e.sources || []).map(x => { const u = safeUrl(x.url); if (!u) return ''; let t = u; try { const k = new URL(u); t = k.hostname.replace(/^www\./, '') + k.pathname; } catch(_){ } return '<li value="' + esc(parseInt(x.n, 10) || '') + '"><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t.length > 70 ? t.slice(0, 70) + '…' : t) + '</a></li>'; }).join('');
+ return '<h3>EvidenceMD view</h3><p class="sample">From EvidenceMD, for you only, prepared ' + ago(new Date(e.made).getTime()) + '. Names, phone numbers, dates and photos were left out of the question. It may be wrong: check each source before you rely on it.</p><p>' + nl(e.text) + '</p>' + (src ? '<p class="hint">EvidenceMD sources (the numbers match the text above):</p><ol class="ev">' + src + '</ol>' : '');
+}
+async function emdStart(c){
+ const b = $('emdBtn'); if (b) { b.disabled = true; b.textContent = 'Asking EvidenceMD… up to two minutes'; }
+ let r; try { r = await sb.functions.invoke(EMD_FN, {body:{cid:c.id}}); } catch(e){ r = {error:e}; }
+ if (r.error) { let m = ''; try { m = (await r.error.context.json()).error; } catch(e){} toast(m || errText(r.error)); }
+ await pull(); const y = scrollY; keepTyped(() => drawReview()); scrollTo(0, y);
 }
 let gwTimer = null;
 function gwPoll(id){
@@ -877,6 +895,7 @@ $('revBody').addEventListener('click', e => {
  const c = findCase(cur); if (!c) return;
  if (evClick(e, c)) return;
  if (e.target.id === 'gwBtn' && !e.target.disabled) { gwStart(c, e.target.dataset.again === '1'); return; }
+ if (e.target.id === 'emdBtn' && !e.target.disabled) { emdStart(c); return; }
  const a = e.target.closest('[data-ack]');
  if (a) { const k = a.dataset.ack, v = !c.opened[k]; c.opened[k] = v; save(); const y = scrollY; keepTyped(() => drawReview()); scrollTo(0, y);
   if (MODE === 'server') sb.rpc('ack_point', {cid:c.id, pkey:k, val:v}).then(r => { if (r.error) { c.opened[k] = !v; keepTyped(() => drawReview()); toast(errText(r.error)); } }); return; }
