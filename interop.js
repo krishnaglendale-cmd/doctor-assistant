@@ -29,6 +29,51 @@
   '>':'lab marked above the measurable range', '<':'lab marked below the measurable range', POS:'lab marked positive',
   DET:'lab marked detected', R:'lab marked resistant', I:'lab marked intermediate', W:'lab marked worse', U:'lab marked significant change up', D:'lab marked significant change down'};
 
+ /* Critical-value table (adults, 18 years and over). DRAFT: for Krish and the specialists to approve, line by line.
+    Source: Mayo Clinic Laboratories, "Critical Values / Critical Results List" (adult limits), read 27 Dec 2026.
+    It backs up the lab's own critical call (the lab still phones the doctor); it never replaces it.
+    A result is checked only when its unit is one listed here; any other unit is left to the lab's own flag.
+    'to' converts the listed unit to the limit's unit. lo: critical at or below; hi: critical at or above (hiGt: above). */
+ const CRIT = [
+  {t:'Potassium', loinc:['2823-3','6298-4','39789-3','22760-3'], re:/^(k|k\+|pot|potassium|serum potassium)$|potassium/i, not:/urine|24\s*h/i, units:{'mmol/l':1,'meq/l':1}, lo:2.5, hi:6.0, u:'mmol/L'},
+  {t:'Sodium', loinc:['2951-2','2947-0','39791-9'], re:/^(na|na\+|sodium|serum sodium)$|sodium/i, not:/urine|24\s*h|bicarbonate/i, units:{'mmol/l':1,'meq/l':1}, lo:120, hi:160, u:'mmol/L'},
+  {t:'Glucose', loinc:['2345-7','2339-0','1558-6','41653-7','2341-6'], re:/glucose|blood sugar|\b(fbs|rbs|ppbs|grbs)\b/i, not:/urine|csf|tolerance|hba1c|a1c|glycated|glycosylated|phosphate|dehydrogenase|g6pd/i, units:{'mg/dl':1,'mmol/l':18.016}, lo:50, hi:400, u:'mg/dL'},
+  {t:'Calcium (total)', loinc:['17861-6','2000-8','49765-1'], re:/calcium/i, not:/ionized|ionised|urine|24\s*h|score/i, units:{'mg/dl':1,'mmol/l':4.008}, lo:6.5, hi:13.0, u:'mg/dL'},
+  {t:'Calcium (ionised)', loinc:['1994-3','17863-2','12180-6'], re:/ioni[sz]ed calcium|calcium,?\s*ioni[sz]ed|\bica\b/i, units:{'mg/dl':1,'mmol/l':4.008}, lo:3.0, hi:6.5, u:'mg/dL'},
+  {t:'Magnesium', loinc:['19123-9','2601-3'], re:/magnesium|^mg$/i, not:/urine|24\s*h|rbc/i, units:{'mg/dl':1,'mmol/l':2.431,'meq/l':1.2155}, lo:1.0, hi:9.0, u:'mg/dL'},
+  {t:'Phosphorus', loinc:['2777-1'], re:/phosph(orus|ate)|^po4$/i, not:/urine|24\s*h|alkaline|phosphatase/i, units:{'mg/dl':1,'mmol/l':3.097}, lo:1.0, u:'mg/dL'},
+  {t:'Haemoglobin', loinc:['718-7','20509-6','30313-1'], re:/^(hb|hgb)$|ha?emoglobin/i, not:/a1c|glycated|glycosylated|urine|electrophoresis|plasma free|fetal|mch|corpuscular|concentration|distribution|cell|variant/i, units:{'g/dl':1,'g/l':0.1,'gm/dl':1,'gm%':1,'g%':1}, lo:6.0, hi:20.0, u:'g/dL'},
+  {t:'Platelets', loinc:['777-3','26515-7','49497-1'], re:/platelet|^plt$/i, not:/volume|mpv|distribution|pdw|aggregation|antibod/i, units:{'10*9/l':1,'10^9/l':1,'x10^9/l':1,'10*3/ul':1,'10^3/ul':1,'x10^3/ul':1,'thou/ul':1,'k/ul':1,'/ul':0.001,'/cumm':0.001,'cells/cumm':0.001,'/mm3':0.001,'lakh/cumm':100,'lakhs/cumm':100,'lakh/ul':100}, lo:40, hi:1000, u:'x10^9/L'},
+  {t:'White cells (WBC)', loinc:['6690-2','26464-8','804-5'], re:/\b(wbc|tlc|total leu[ck]ocyte count|white (blood )?cell)/i, not:/urine|csf|fluid/i, units:{'10*9/l':1,'10^9/l':1,'x10^9/l':1,'10*3/ul':1,'10^3/ul':1,'x10^3/ul':1,'thou/ul':1,'k/ul':1,'/ul':0.001,'/cumm':0.001,'cells/cumm':0.001,'/mm3':0.001}, hi:100.0, u:'x10^9/L'},
+  {t:'Neutrophils (absolute)', loinc:['751-8','26499-4','753-4'], re:/absolute neutrophil|\banc\b|neutrophils? \(?abs/i, units:{'10*9/l':1,'10^9/l':1,'x10^9/l':1,'10*3/ul':1,'10^3/ul':1,'x10^3/ul':1,'thou/ul':1,'k/ul':1,'/ul':0.001,'/cumm':0.001,'cells/cumm':0.001,'/mm3':0.001}, lo:0.5, u:'x10^9/L'},
+  {t:'INR', loinc:['6301-6','34714-6','46418-0'], re:/\binr\b|international normali[sz]ed ratio/i, units:{'':1,'{inr}':1,'inr':1,'ratio':1}, hi:5.0, u:''},
+  {t:'aPTT', loinc:['14979-9','3173-2'], re:/\b(a?ptt|aptt)\b|partial thromboplastin/i, not:/ratio|control/i, units:{'s':1,'sec':1,'secs':1,'seconds':1}, hi:150, u:'s'},
+  {t:'Fibrinogen', loinc:['3255-7'], re:/fibrinogen/i, not:/degradation|fdp/i, units:{'mg/dl':1,'g/l':100}, lo:60, u:'mg/dL'},
+  {t:'pH (arterial blood)', loinc:['2744-1'], re:/^ph$|ph,? arterial|arterial ph/i, not:/urine|venous|stool/i, units:{'':1,'[ph]':1,'ph':1}, lo:7.2, hi:7.6, u:''},
+  {t:'pCO2 (arterial)', loinc:['2019-8'], re:/pco2/i, not:/venous/i, units:{'mmhg':1,'mm hg':1,'mm[hg]':1,'kpa':7.50062}, lo:20, hi:70, u:'mmHg'},
+  {t:'pO2 (arterial)', loinc:['2703-7'], re:/\bpo2\b/i, not:/venous/i, units:{'mmhg':1,'mm hg':1,'mm[hg]':1,'kpa':7.50062}, lo:40, u:'mmHg'},
+  {t:'Digoxin', loinc:['10535-3'], re:/digoxin/i, units:{'ng/ml':1,'ug/l':1,'mcg/l':1,'nmol/l':0.781}, hi:4.0, u:'ng/mL'},
+  {t:'Lithium', loinc:['14334-7'], re:/lithium/i, units:{'mmol/l':1,'meq/l':1}, hiGt:1.6, u:'mmol/L'},
+  {t:'Ammonia', loinc:['16362-6','22763-7'], re:/ammonia/i, units:{'umol/l':1,'µmol/l':1,'mcmol/l':1,'micromol/l':1,'ug/dl':0.5872}, hi:200, u:'µmol/L'}
+ ];
+ function critical(o, code, age){
+  if (!(age >= 18)) return null; // adult limits only; children are left to the lab's own flag
+  const m = /^([<>]=?)?\s*([-+]?\d+(?:\.\d+)?)/.exec(String(o.value).replace(/,/g, '').trim()); if (!m) return null;
+  const v = parseFloat(m[2]); const u = String(o.unit || '').toLowerCase().replace(/\s/g, '').replace('μ', 'µ').replace(/^cumm$/, '/cumm');
+  for (const c of CRIT) {
+   const hit = (code && c.loinc.includes(code)) || (c.re.test(o.name) && !(c.not && c.not.test(o.name)));
+   if (!hit) continue;
+   if (!(u in c.units)) return null;
+   const x = v * c.units[u];
+   const show = (Math.round(x * 100) / 100) + (c.u ? ' ' + c.u : '');
+   if (c.lo != null && x <= c.lo && m[1] !== '>' && m[1] !== '>=') return c.t + ' ' + show + ' (critical at ' + c.lo + (c.u ? ' ' + c.u : '') + ' or below)';
+   if (c.hi != null && x >= c.hi && m[1] !== '<' && m[1] !== '<=') return c.t + ' ' + show + ' (critical at ' + c.hi + (c.u ? ' ' + c.u : '') + ' or above)';
+   if (c.hiGt != null && x > c.hiGt && m[1] !== '<' && m[1] !== '<=') return c.t + ' ' + show + ' (critical above ' + c.hiGt + (c.u ? ' ' + c.u : '') + ')';
+   return null;
+  }
+  return null;
+ }
+
  /* ---------- small helpers ---------- */
  function str(v){ return v == null ? '' : String(v).trim(); }
  function cc(c){ // CodeableConcept to words
@@ -70,6 +115,8 @@
   if (o.corrected) bits.push('corrected result');
   if (bits.length) t += ' (' + bits.join(', ') + ')';
   if (o.date) t += ', ' + o.date;
+  if (o.note) t += '. Lab note: ' + o.note;
+  if (o.urgent) t += ' [URGENT: ' + o.urgent + ']';
   return t;
  }
 
@@ -172,7 +219,7 @@
     const base = {date, when: stamp(r.effectiveDateTime || (r.effectivePeriod && r.effectivePeriod.start) || r.issued), prelim: str(r.status) === 'preliminary', corrected: ['corrected','amended'].includes(str(r.status))};
     const v = fhirValue(r);
     if (v) {
-     const o = Object.assign({name, value:v.value, unit:v.unit, flag:fhirFlag(r), range:fhirRange(r)}, base);
+     const o = Object.assign({name, value:v.value, unit:v.unit, flag:fhirFlag(r), range:fhirRange(r), code:(((r.code || {}).coding || []).find(x => /loinc/i.test(str(x.system))) || {}).code}, base);
      R.labs.push(o);
      if (v.n != null) {
       const u = v.unit.toLowerCase().replace(/\s/g, '');
@@ -241,7 +288,7 @@
     const unit = comp(fld(s, 6), 1) && !comp(fld(s, 6), 0) ? comp(fld(s, 6), 1) : comp(fld(s, 6), 0);
     const flags = String(fld(s, 8)).split(REP).map(f => un(f).toUpperCase()).filter(f => f && f !== 'N');
     const when = fld(s, 14) || (obr && obr.date) || '';
-    const o = {name, value, unit, flag: flags.map(f => FLAG[f] || 'lab flag ' + f).join(', '), range: un(fld(s, 7)), date: day(when), when: stamp(when), prelim: st === 'P' || st === 'I', corrected: st === 'C'};
+    const o = {name, value, unit, code: /^(LN|LOINC)$/i.test(sys) ? code : '', flag: flags.map(f => FLAG[f] || 'lab flag ' + f).join(', '), range: un(fld(s, 7)), date: day(when), when: stamp(when), prelim: st === 'P' || st === 'I', corrected: st === 'C'};
     R.labs.push(o);
     const n = num(value), u = unit.toLowerCase().replace(/\s/g, '');
     if (n != null && /^[-+]?\d/.test(value)) {
@@ -278,9 +325,18 @@
   R.allergy = Array.from(new Set(R.allergy));
   const seen = new Set(); R.docs = R.docs.filter(d => { const k = d.data.length + ':' + d.data.slice(0, 200) + d.data.slice(-200); if (seen.has(k)) return false; seen.add(k); return true; });
   if (R.allergy.length > 1) R.allergy = R.allergy.filter(a => a !== 'None known');
+  // Urgent results: the lab's own critical mark, or the written critical-value table above (adults only).
+  const age = parseInt(R.age, 10);
+  R.labs.forEach(o => {
+   const own = /CRITICAL/.test(o.flag || '');
+   const tab = critical(o, o.code, age);
+   if (own || tab) o.urgent = own && tab ? 'lab marked critical, and ' + tab : own ? 'lab marked critical' : tab;
+  });
+  R.urgent = R.labs.filter(o => o.urgent);
+  R.adultTable = age >= 18;
   // newest result of each test first, keeping every result
   R.labs.sort((a, b) => (b.when || '').localeCompare(a.when || ''));
-  R.labText = R.labs.length ? 'Lab results from the hospital record (' + R.kind + '):\n' + R.labs.map(o => '- ' + labLine(o) + (o.note ? ' Lab note: ' + o.note : '')).join('\n') : '';
+  R.labText = R.labs.length ? 'Lab results from the hospital record (' + R.kind + '):\n' + R.labs.map(o => '- ' + labLine(o)).join('\n') : '';
   R.noteText = R.notes.length ? 'Report conclusions from the hospital record:\n' + R.notes.map(n => '- ' + n).join('\n') : '';
   if (!R.age && !R.sex && !R.ill.length && !R.meds.length && !R.allergy.length && !R.labs.length && !R.notes.length && !R.docs.length) R.error = 'The file was read, but it holds nothing that this form uses (age, sex, illnesses, medicines, allergies or results).';
   return R;
@@ -342,7 +398,7 @@
    entry:[['comp', comp], ['pat', patient], ['prac', prac], ['enc', enc], ['doc', doc]].map(([k, r]) => ({fullUrl:u(k), resource:r}))};
  }
 
- const API = {readRecord, readFhir, readHl7, opinionBundle, labLine, ageFrom, MAX_BYTES};
+ const API = {readRecord, readFhir, readHl7, opinionBundle, labLine, ageFrom, critical, CRIT, MAX_BYTES};
  if (typeof module !== 'undefined' && module.exports) module.exports = API;
  root.DYAInterop = API;
 })(typeof window !== 'undefined' ? window : globalThis);

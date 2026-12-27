@@ -577,6 +577,7 @@ let cur = null; // id of the case on screen
 function autoPoints(c){
  const red = [], amber = [];
  (c.danger || []).forEach(d => red.push('Danger sign ticked by the requesting doctor: ' + d + '.'));
+ String(c.ill || '').split('\n').filter(l => /^- .*\[URGENT: .*\]\s*$/.test(l)).slice(0, 8).forEach(l => red.push('Lab result: ' + l.slice(2).trim())); // from a hospital or lab record; backs up the lab's own call
  const k = parseFloat(c.k), s = parseFloat(c.spo2);
  if (!isNaN(k) && k >= LIMITS.kHigh) red.push('Potassium ' + k + ' mmol/L (' + LIMITS.kHigh + ' or above).');
  if (!isNaN(s) && s < LIMITS.spo2Low) red.push('SpO2 ' + s + '% (below ' + LIMITS.spo2Low + '%).');
@@ -711,6 +712,8 @@ function recHtml(r){
   li('Age', r.age ? r.age + ' years' : '') + li('Sex', r.sex) + li('Illnesses', r.ill.join('\n')) + li('Medicines', r.meds.join('\n')) + li('Allergies', r.allergy.join('; ')) +
   li('Potassium, for the danger check', r.k != null ? r.k + ' mmol/L' : '') + li('SpO2, for the danger check', r.spo2 != null ? r.spo2 + '%' : '') +
   li('Results', r.labs.length ? r.labs.length + ' (they go into Main illnesses, newest first, with the lab\'s own flags)' : '') + li('Report conclusions', r.notes.length ? String(r.notes.length) : '') + '</ul>';
+ if (r.urgent && r.urgent.length) h += '<div class="pt red"><span class="lb">Urgent results (' + r.urgent.length + '): </span>' + r.urgent.map(o => esc(o.name + ': ' + o.value + (o.unit ? ' ' + o.unit : '') + '. ' + o.urgent)).join('<br>') + '<br><span class="hint">Marked by the lab itself, or by the written critical-value table (adults). This backs up the lab\'s own phone call; it does not replace it. They show as red points to the specialist.</span></div>';
+ else if (r.labs.length && !r.adultTable) h += '<p class="hint">Patient under 18 or age not known: only the lab\'s own critical marks are used.</p>';
  if (r.dropped.length) h += '<p class="hint">Left out on purpose: ' + esc(r.dropped.join(', ')) + '.</p>';
  if (r.skipped || r.stopped) h += '<p class="hint">' + (r.skipped ? r.skipped + ' entries marked wrong, deleted or entered in error were skipped. ' : '') + (r.stopped ? r.stopped + ' stopped or completed medicines were left out.' : '') + '</p>';
  if (r.docs.length) h += '<div class="chips"><label><input type="checkbox" id="recDocs"> Also add the ' + (r.docs.length > 1 ? r.docs.length + ' report files' : 'report file') + ' inside the record (PDF or photo). A file may show the patient\'s name.</label></div>';
