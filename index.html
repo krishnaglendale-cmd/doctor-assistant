@@ -191,6 +191,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <label class="q">How urgent?</label>
  <div class="chips" id="urgChips"></div>
 
+ <div class="card" id="recCard">
+  <h2>Bring in a hospital record (optional)</h2>
+  <p class="hint">If the hospital or lab gives you a FHIR file (an ABDM health record, .json) or an HL7 lab result (.hl7 or .txt), add it here. The phone reads it itself and sends it nowhere. Age, sex, illnesses, medicines, allergies and results go into the boxes below. The name, ABHA number, phone and address are left out.</p>
+  <label class="btn ghost" for="recFile">Choose the record file</label>
+  <input type="file" id="recFile" accept=".json,.hl7,.txt,application/json,application/fhir+json,text/plain" class="fpick">
+  <div id="recOut"></div>
+ </div>
+
  <h3>The patient (no name)</h3>
  <div class="row">
   <div><label class="q" for="age">Age (years)</label><input type="number" id="age" inputmode="numeric" min="0" max="120"></div>
@@ -407,6 +415,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <p><a href="#howto">How to use</a> · <a href="#about">About</a> · <a href="#fees">Referral fees</a> · <a href="#me">My details</a></p>
 </footer>
 
+<script src="interop.js"></script>
 <script>
 {
 /* ---------- Data tables: a doctor can check these line by line. ---------- */
@@ -694,6 +703,50 @@ $('repList').addEventListener('input', e => { const i = e.target.dataset.i, f = 
 $('repList').addEventListener('change', e => { if (e.target.dataset.i !== undefined && e.target.dataset.f === 'type') drawReps(); });
 $('repList').addEventListener('click', e => { const i = e.target.dataset.rm; if (i !== undefined) { draftReps.splice(+i, 1); drawReps(); } });
 
+/* ---------- Hospital record connectors (FHIR R4, HL7 v2), 27 Dec 2026. Reading is done in interop.js, on this phone. ---------- */
+let recRead = null;
+function recHtml(r){
+ const li = (k, v) => v ? '<li><b>' + esc(k) + ':</b> ' + nl(v) + '</li>' : '';
+ let h = '<div class="card" style="margin:10px 0 0"><h2>From this ' + esc(r.kind) + ' record</h2><p class="hint">Nothing is filled until you press Fill the form. Check every line against the record.</p><ul>' +
+  li('Age', r.age ? r.age + ' years' : '') + li('Sex', r.sex) + li('Illnesses', r.ill.join('\n')) + li('Medicines', r.meds.join('\n')) + li('Allergies', r.allergy.join('; ')) +
+  li('Potassium, for the danger check', r.k != null ? r.k + ' mmol/L' : '') + li('SpO2, for the danger check', r.spo2 != null ? r.spo2 + '%' : '') +
+  li('Results', r.labs.length ? r.labs.length + ' (they go into Main illnesses, newest first, with the lab\'s own flags)' : '') + li('Report conclusions', r.notes.length ? String(r.notes.length) : '') + '</ul>';
+ if (r.dropped.length) h += '<p class="hint">Left out on purpose: ' + esc(r.dropped.join(', ')) + '.</p>';
+ if (r.skipped || r.stopped) h += '<p class="hint">' + (r.skipped ? r.skipped + ' entries marked wrong, deleted or entered in error were skipped. ' : '') + (r.stopped ? r.stopped + ' stopped or completed medicines were left out.' : '') + '</p>';
+ if (r.docs.length) h += '<div class="chips"><label><input type="checkbox" id="recDocs"> Also add the ' + (r.docs.length > 1 ? r.docs.length + ' report files' : 'report file') + ' inside the record (PDF or photo). A file may show the patient\'s name.</label></div>';
+ h += '<div class="pick"><button type="button" class="btn primary" id="recFill">Fill the form</button><button type="button" class="btn ghost" id="recCancel">Cancel</button></div></div>';
+ return h;
+}
+function recAdd(id, text){ const el = $(id); if (!text) return; el.value = el.value.trim() ? el.value.trim() + '\n\n' + text : text; }
+function recBlob(d){ const bin = atob(d.data.replace(/\s/g, '')), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); const ext = /pdf/.test(d.contentType) ? 'pdf' : 'jpg'; return new File([a], 'record-' + (d.name || 'report').replace(/[^a-z0-9]+/gi, '-').slice(0, 40) + '.' + ext, {type: /pdf/.test(d.contentType) ? 'application/pdf' : d.contentType}); }
+$('recFile').addEventListener('change', async e => {
+ const f = e.target.files && e.target.files[0]; const out = $('recOut'); recRead = null;
+ if (!f) return;
+ try { e.target.value = ''; } catch(x) {}
+ if (!window.DYAInterop) { out.innerHTML = '<p class="err">The record reader did not load. Please reload the page and try again.</p>'; return; }
+ if (f.size > DYAInterop.MAX_BYTES) { out.innerHTML = '<p class="err">This file is too big (more than 5 MB). Please ask the hospital for the record of this one visit.</p>'; return; }
+ let text = ''; try { text = await (f.text ? f.text() : new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsText(f); })); } catch(x) { out.innerHTML = '<p class="err">This file could not be read. Please try again.</p>'; return; }
+ const r = DYAInterop.readRecord(text);
+ if (r.error) { out.innerHTML = '<p class="err">' + esc(r.error) + '</p>'; return; }
+ recRead = r; out.innerHTML = recHtml(r);
+});
+$('recOut').addEventListener('click', async e => {
+ if (e.target.id === 'recCancel') { recRead = null; $('recOut').innerHTML = ''; return; }
+ if (e.target.id !== 'recFill' || !recRead) return;
+ const r = recRead, docs = $('recDocs') && $('recDocs').checked;
+ if (r.age && !$('age').value) $('age').value = r.age;
+ if (r.sex && !$('sex').value) $('sex').value = r.sex;
+ recAdd('ill', [r.ill.join('; '), r.labText, r.noteText].filter(Boolean).join('\n\n'));
+ recAdd('meds', r.meds.join('\n'));
+ if (r.allergy.length) { const a = $('allergy'); a.value = a.value.trim() ? a.value.trim() + '; ' + r.allergy.join('; ') : r.allergy.join('; '); }
+ if (r.k != null && !$('kVal').value) $('kVal').value = r.k;
+ if (r.spo2 != null && !$('spo2Val').value) $('spo2Val').value = r.spo2;
+ recRead = null;
+ $('recOut').innerHTML = '<p class="ok">Filled from the ' + esc(r.kind) + ' record. Please check every box before you send.</p>';
+ if (docs) { const files = []; r.docs.forEach(d => { try { files.push(recBlob(d)); } catch(x) {} }); if (files.length) { await addFiles({files}, draftReps); drawReps(); } }
+ try { keepAsk(); } catch(x) {}
+});
+
 function readForm(){
  const q = QTYPES.find(x => x.k === radio('qtype'));
  const needs = {};
@@ -947,7 +1000,8 @@ function drawOpinion(){
   '<div class="sig"><b>' + esc(s.by) + '</b>, ' + esc(s.spec) + '<br>Registration: ' + esc(s.reg) + '<br>' + esc(stamp(s.at)) + '</div>' +
   '<p class="fixed">' + esc(FIXED) + '</p><p class="hint">This is an opinion, not a guarantee.</p></div>';
  if (c.followupAnswer) h += '<div class="card"><h2>Follow-up</h2><p><b>Q:</b> ' + nl(c.followup) + '</p><p><b>A:</b> ' + nl(c.followupAnswer) + '</p><p class="hint">' + esc(c.followupBy) + ', ' + esc(stamp(c.followupAt)) + '</p></div>';
- h += '<button type="button" class="btn primary" id="copyOp">Copy the opinion</button><a class="btn ghost" id="waOp" href="https://wa.me/?text=' + encodeURIComponent(opinionText(c)) + '" target="_blank" rel="noopener">Share on WhatsApp</a><p class="ok" id="copied" hidden>Copied.</p>';
+ h += '<button type="button" class="btn primary" id="copyOp">Copy the opinion</button><a class="btn ghost" id="waOp" href="https://wa.me/?text=' + encodeURIComponent(opinionText(c)) + '" target="_blank" rel="noopener">Share on WhatsApp</a><p class="ok" id="copied" hidden>Copied.</p>' +
+  '<button type="button" class="btn ghost" id="fhirOp">Download for hospital systems (FHIR)</button><p class="hint">A FHIR file of this signed opinion in India\'s ABDM format, for a hospital\'s computer system. It has no patient name.</p>';
  h += '<div class="card"><h2>Did this help? (requesting doctor)</h2><div class="chips" id="fb">' + ['Changed my plan','Confirmed my plan','I disagree'].map(x => '<label><input type="radio" name="fb" value="' + x + '"' + (c.feedback === x ? ' checked' : '') + '> ' + x + '</label>').join('') + '</div>';
  if (!c.followup) h += '<label class="q" for="fuQ">One follow-up question on this case is included</label><textarea id="fuQ"></textarea><button type="button" class="btn ghost" id="fuAsk">Ask the follow-up</button>';
  else if (!c.followupAnswer) h += '<p class="hint">Follow-up sent: waiting for the specialist.</p>';
@@ -965,6 +1019,17 @@ $('opBody').addEventListener('change', async e => {
 $('opBody').addEventListener('click', e => {
  const c = findCase(cur); if (!c) return;
  if (e.target.id === 'copyOp') { const t = opinionText(c); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $('copied').hidden = false; }, () => { $('copied').textContent = 'Copy is blocked here. Use Share on WhatsApp.'; $('copied').hidden = false; }); }
+ if (e.target.id === 'fhirOp') {
+  if (!window.DYAInterop || c.status !== 'signed') { toast('The FHIR file could not be made. Please reload the page and try again.'); return; }
+  try {
+   const b = DYAInterop.opinionBundle(c, opinionText(c), location.origin + location.pathname.replace(/[^/]*$/, ''));
+   const url = URL.createObjectURL(new Blob([JSON.stringify(b, null, 1)], {type:'application/fhir+json'}));
+   const a = document.createElement('a'); a.href = url; a.download = 'opinion-' + c.id + '-fhir.json'; document.body.appendChild(a); a.click(); a.remove();
+   setTimeout(() => URL.revokeObjectURL(url), 60000);
+   toast('FHIR file made: opinion-' + c.id + '-fhir.json');
+  } catch(x) { toast('The FHIR file could not be made. Please try again.'); }
+  return;
+ }
  if (e.target.id === 'fuAsk') { const t = $('fuQ').value.trim(); if (!t) return; if (MODE === 'server') { act(() => sb.rpc('ask_followup', {cid:c.id, q:t}), 'opinion'); return; } c.followup = t; save(); drawOpinion(); counts(); }
  if (e.target.dataset.mrm !== undefined) { moreReps.splice(+e.target.dataset.mrm, 1); drawMore(); return; }
  if (e.target.id === 'moreSend') { const t = $('moreReply').value.trim(); if (!t && !moreReps.length) return; if (moreReps.some(r => !r.type)) { $('moreErr').textContent = 'Choose the type of each report.'; $('moreErr').hidden = false; return; } if (MODE === 'server') { srvReplyMore(c, t); return; } c.reps = (c.reps || []).concat(moreReps); moreReps = []; c.history = (c.history || []).concat('Requesting doctor added: ' + (t || 'reports') + ' (' + stamp(Date.now()) + ')'); c.status = 'waiting'; c.opened = {}; save(); drawOpinion(); counts(); }
