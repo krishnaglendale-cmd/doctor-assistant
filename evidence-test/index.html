@@ -218,6 +218,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
  <h3>Must have, for this type of question</h3>
  <div id="needList"><p class="hint">Choose the type of question above.</p></div>
 
+ <h3>Patient consent (needed before you send)</h3>
+ <p>To prepare the groundwork for the specialist, this app sends the case details and report files to an AI service, and the findings to EvidenceMD, a US company that looks up medical research. Both may process them outside India. Names, phone numbers and addresses are not sent on purpose, but a photo of a report may still show them.</p>
+ <div class="chips"><label><input type="checkbox" id="consent"> I have explained this to the patient, or their family, and they agree.</label></div>
  <p class="err" id="askErr" hidden></p>
  <button type="button" class="btn primary" id="sendBtn">Send to the specialist</button>
  <p class="hint loc">Preview: the case goes to the Specialist inbox on this same phone.</p><p class="hint srv">The case goes to the inbox of every signed-in doctor in that specialty.</p>
@@ -713,6 +716,7 @@ function checkForm(f){
  if (draftReps.some(r => !r.type)) miss.push('the type of each report');
  const open = Object.keys(f.needs).filter(n => !f.needs[n]);
  if (open.length) miss.push('these, marked as sent or not available: ' + open.join('; '));
+ if (!($('consent') && $('consent').checked)) miss.push("the patient's consent (tick the box above Send)"); // DPDP, Krish 27 Dec 2026
  return miss;
 }
 function buildCase(f, forceUrgent){
