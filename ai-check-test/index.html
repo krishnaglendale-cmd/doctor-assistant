@@ -138,7 +138,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
   <div class="langs" id="langs" role="group" aria-label="Language"></div>
  </div>
 </header>
-<p id="proto" style="background:#ffd6d6">TEST COPY for one second-check test (2 Jan 2027). Made-up cases only. Prototype, not for patients. Use made-up cases only. Nothing leaves this phone.</p>
+<p id="proto" style="background:#c62828;color:#fff">TEST COPY for one second-check test (2 Jan 2027). Made-up cases only. Prototype, not for patients. Use made-up cases only. Nothing leaves this phone.</p>
 
 <main class="wrap">
 
@@ -1264,7 +1264,7 @@ function specOpts(sel){ return SPECS.filter(s => s.on).map(s => '<option value="
 function applyMode(){
  document.body.classList.toggle('srvmode', MODE === 'server');
  if (MODE === 'server') {
-  $('proto').textContent = 'Prototype, not for patients. Use made-up cases only. Cases are shared with the doctors who have a login here.';
+  $('proto').textContent = 'TEST COPY (second AI check test). Prototype, not for patients. Use made-up cases only. Cases are shared with the doctors who have a login here.';
   try { const x = JSON.parse(localStorage.getItem(SKEY) || '{}'); if (x.lang) S.lang = x.lang; SEEN = x.seen || []; } catch(e){}
   S.cases = []; S.mine = []; S.me = {};
   drawLangs();
