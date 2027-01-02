@@ -1503,10 +1503,12 @@ setInterval(() => {
 
 async function boot(){
  load(); drawLangs(); drawAskStatic(); drawReps();
- const RECOVERY = /type=recovery/.test(location.hash); // came from a "set a new password" email (27 Dec 2026)
+ let RECOVERY = /type=recovery/.test(location.hash + location.search); // came from a "set a new password" email (27 Dec 2026)
+ const LINKERR = /error_description=/.test(location.hash + location.search); // the email link had expired or was already used (test copy, 2 Jan 2027)
  try {
   if (!window.supabase) await withTimeout(loadScript(SB_JS), 8000);
-  sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, flowType:'implicit', detectSessionInUrl:true}});
+  try { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') RECOVERY = true; }); } catch(_){}
   const r = await withTimeout(sb.rpc('admin_exists'), 8000);
   if (r.error) throw r.error;
   MODE = 'server'; SETUP = !r.data;
@@ -1514,7 +1516,8 @@ async function boot(){
  applyMode();
  booted = true;
  if (MODE === 'server') { try { const s = await sb.auth.getSession(); if (s.data && s.data.session) await afterLogin(); } catch(e){} }
- if (RECOVERY && ME) { location.hash = 'me'; setTimeout(() => { toast('You are signed in. Type your new password twice under Change my password, then tap Change password.'); const p = $('pw1'); if (p) p.focus(); }, 300); }
+ if (LINKERR && !ME) { location.hash = 'login'; setTimeout(() => { const e = $('liErr'); if (e) { e.textContent = 'That password link has expired or was already used. Type your email above and tap Forgot password? again for a new link, then open the newest email within an hour.'; e.hidden = false; } }, 300); }
+ else if (RECOVERY && ME) { location.hash = 'me'; setTimeout(() => { toast('You are signed in. Type your new password twice under Change my password, then tap Change password.'); const p = $('pw1'); if (p) p.focus(); }, 300); }
  else if (!howSeen() && ['', 'home', 'login', 'setup'].includes(location.hash.replace('#',''))) location.hash = 'howto'; else show();
  camLostCheck();
 }
